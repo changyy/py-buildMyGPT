@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="576" viewBox="0 0 1024 576" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<rect width="1024" height="576" fill="#fafaf9"/>
+<text x="512" y="62" text-anchor="middle" fill="#1c1917" font-size="38" font-weight="bold">The same Tang-poetry GPT on three machines</text>
+<text x="512" y="102" text-anchor="middle" fill="#57534e" font-size="21">30.05M parameters · Complete Tang Poems · same config + early stopping · training time</text>
+<text x="60" y="172" font-size="22" fill="#1c1917">MacBook M1 Pro</text><text x="60" y="196" font-size="16" fill="#78716c">MPS · float32</text><rect x="260" y="150" width="600" height="40" rx="6" fill="#a8a29e"/><text x="872" y="178" font-size="22" fill="#1c1917">96.9 min</text><text x="60" y="254" font-size="22" fill="#1c1917">Colab L4</text><text x="60" y="278" font-size="16" fill="#78716c">bf16 · torch.compile</text><rect x="260" y="232" width="74" height="40" rx="6" fill="#ea580c"/><text x="346" y="260" font-size="22" fill="#1c1917">12.1 min</text><text x="60" y="336" font-size="22" fill="#1c1917">Colab A100</text><text x="60" y="360" font-size="16" fill="#78716c">bf16 · torch.compile</text><rect x="260" y="314" width="19" height="40" rx="6" fill="#7c3aed"/><text x="291" y="342" font-size="22" fill="#1c1917">3.2 min</text>
+<g font-size="21" fill="#292524">
+<rect x="120" y="400" width="370" height="90" rx="12" fill="#f5f5f4"/>
+<text x="305" y="434" text-anchor="middle" fill="#57534e">Best val loss</text>
+<text x="305" y="470" text-anchor="middle" font-size="24" font-weight="bold">3.8572 / 3.8618 / 3.8527</text>
+<rect x="534" y="400" width="370" height="90" rx="12" fill="#f5f5f4"/>
+<text x="719" y="434" text-anchor="middle" fill="#57534e">Cost</text>
+<text x="719" y="470" text-anchor="middle" font-size="24" font-weight="bold">electricity / 0.33 / 0.40 units</text>
+</g>
+<text x="512" y="540" text-anchor="middle" fill="#9a3412" font-size="25" font-weight="bold">A cloud GPU buys time, not quality</text>
+</svg>

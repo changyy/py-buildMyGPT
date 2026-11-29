@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.env
+data/**/*.bin
+data/**/*.pkl
+data/**/*.txt
+data/**/*.gz
+runs/
+*.pt
+*.pt.tmp
+data/**/*.npy
+data/_cache/
+# 算好的小型結構留在 git：詞典（checkpoint + meta.pkl 就能推論）與 stats.json（含資料指紋）
+!data/*/meta.pkl

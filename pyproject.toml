@@ -1,0 +1,54 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "buildMyGPT"
+# Version is read from src/buildmygpt/_version.py. Scheme: 1.YYYYmmdd.1HHmmss
+dynamic = ["version"]
+description = "Build your own small GPT: swap in your data, pretrain, fine-tune it for a task (e.g. article → title), evaluate against classic baselines — on a Mac or a Colab A100, with a bundled Claude Code skill."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Yuan-Yi Chang" }]
+keywords = ["gpt", "llm", "transformer", "fine-tuning", "nanogpt", "micrograd", "education", "colab", "claude-code"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Education",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy>=1.26",
+    "torch>=2.2",
+    "tiktoken>=0.7",
+    "requests>=2.31",
+]
+
+[project.urls]
+Homepage = "https://github.com/changyy/py-buildMyGPT"
+Repository = "https://github.com/changyy/py-buildMyGPT"
+Issues = "https://github.com/changyy/py-buildMyGPT/issues"
+Changelog = "https://github.com/changyy/py-buildMyGPT/blob/main/CHANGELOG.md"
+
+[project.scripts]
+buildmygpt = "buildmygpt.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.hatch.version]
+path = "src/buildmygpt/_version.py"
+
+[tool.hatch.build.targets.sdist]
+exclude = ["docs/images"]   # README images are served from GitHub
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/buildmygpt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
