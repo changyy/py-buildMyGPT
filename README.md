@@ -166,6 +166,7 @@ mineGPT/
 | `train <config> [k=v ...]` | train; `--help-keys` lists keys and builtin configs; ablations `use_pos_emb=False`, `causal=False`; fine-tune `task=pairs init_from=finetune init_ckpt=...`; `early_stop_patience` |
 | `sample <run> [--seed N]` | generate text from a checkpoint; the same seed gives the same text (default 42) |
 | `compose <run> --title T [--imagery a,b] [--form 五言絕句] [-n 20]` | poems from a title, ranked by form / imagery / originality / fluency |
+| `compose <run> --text "白話文" [--form 五言絕句] [-n 40]` | modern Chinese → poems: expand words to classical ones, pick imagery, find titles by BM25, compose under each, rank together |
 | `complete <run> --text T` | task model: input → output (e.g. poem → title) |
 | `evaluate <run> [-n 300]` | task model on val pairs vs TF-IDF keywords and the most common title |
 | `export <run> [--pack\|--zip]` | fp16 weights + vocabulary + log in one folder; `--pack` `.tar.xz` / `--zip` with a sha256 manifest |

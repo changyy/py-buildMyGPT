@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.20261130.1071549
+
+- `compose --text "白話文"` (or `--text-file`): a modern-Chinese passage → poems, with no extra training. The passage is
+  treated as a search query: modern words are expanded to classical ones (想家 → 思歸、故園; 下雨 → 夜雨), one image per
+  source word becomes the imagery, 全唐詩 titles are retrieved by BM25, and a new scene + feeling title is built
+  (夜雨 + 思歸 → 夜雨思歸); candidates under every title are ranked together. `--titles N`; `--title` / `--imagery`
+  still override. Prints the query understanding so each step can be checked.
+- Checked on a MacBook M1 Pro (CPU, the 30M L4 model): 42 candidates in 4.6–8.0 s; form 1.00 on every top poem, imagery
+  hits 0.00–0.50 — the meaning still drifts, which is what a fine-tuned 白話 → poem model has to beat.
+
+(The `prepare text` entry below was never released on its own; it ships in this version.)
+
 ## 1.20261130.1010600
 
 - `prepare text --input <file|dir> --out data/<name>`: turn your own .txt / .md files into a char-level corpus — any

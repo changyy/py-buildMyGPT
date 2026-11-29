@@ -184,6 +184,17 @@ def cmd_evaluate(a):
 def cmd_compose(a):
     from .nanogpt.compose import compose, print_ranked
     imagery = [t.strip() for t in (a.imagery or "").replace("，", ",").split(",") if t.strip()]
+    text = open(a.text_file, encoding="utf-8").read() if a.text_file else a.text
+    if text:
+        from .nanogpt import vernacular
+        rows, query = vernacular.compose_from_text(a.run_dir, text, form=a.form, n=a.num, titles=a.titles,
+                                                   imagery=imagery or None, title=a.title, temperature=a.temperature,
+                                                   seed=a.seed, device=a.device, data_dir=a.data_dir)
+        vernacular.print_query(query)
+        vernacular.print_ranked(rows, top=a.top)
+        return
+    if not a.title:
+        sys.exit("usage: buildmygpt compose <run> --title T [--imagery a,b]   or   compose <run> --text \"白話文\"")
     rows, has_index = compose(a.run_dir, a.title, imagery=imagery, form=a.form, n=a.num, temperature=a.temperature,
                               seed=a.seed, start=a.start or "", device=a.device, data_dir=a.data_dir)
     print_ranked(rows, a.title, top=a.top, has_index=has_index)
@@ -353,7 +364,10 @@ def build_parser():
 
     s = sp.add_parser("compose", help="write a poem from a title: generate candidates, rank them like search results")
     s.add_argument("run_dir")
-    s.add_argument("--title", required=True, help="poem title (the theme), e.g. 夜雨思歸")
+    s.add_argument("--title", help="poem title (the theme), e.g. 夜雨思歸")
+    s.add_argument("--text", help="白話文 → poem: expand to classical words, pick imagery, find titles by BM25, then compose")
+    s.add_argument("--text-file", help="like --text, read from a UTF-8 file")
+    s.add_argument("--titles", type=int, default=3, help="--text: how many titles to write under (new + retrieved)")
     s.add_argument("--imagery", help="comma-separated images the poem should contain, e.g. 夜雨,孤燈,故園")
     s.add_argument("--form", default="any", help="any | 五言 | 七言 | 五言絕句 | 七言絕句 | 五言律詩 | 七言律詩")
     s.add_argument("--start", help="force the first characters of the poem")

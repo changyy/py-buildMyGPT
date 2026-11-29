@@ -483,3 +483,30 @@ def test_prepare_text_folder_and_single_file(tmp_path, capsys):
           "eval_interval=3", "eval_iters=2", "batch_size=4", "block_size=16", "n_layer=1", "n_embd=16", "n_head=2",
           "sample_tokens=10", "device='cpu'"])
     assert (run / "ckpt.pt").exists()
+
+
+def test_vernacular_query_understanding():
+    from buildmygpt.nanogpt import vernacular as v
+    corpus = ("夜雨寄北\n君問歸期未有期，巴山夜雨漲秋池。\n\n"
+              "思歸\n孤燈照夜雨，故園何處歸。思歸不得歸。\n\n"
+              "春望\n國破山河在，城春草木深。\n\n") * 5
+    terms = v.analyse("好想家，窗外一直下雨，一個人點著燈睡不著", corpus)
+    words = [t for t, *_ in terms]
+    assert "思歸" in words and "夜雨" in words and "燈" in words and "我" not in words
+    imagery = v.pick_imagery(terms)
+    assert len(imagery) == 3 and not ("雨" in imagery and "夜雨" in imagery)
+    assert v.synth_title(terms) == "夜雨思歸"                       # scene + feeling
+    titles = [t for t, _ in v.search_titles(terms, v.split_poems(corpus))]
+    assert titles[0] in ("思歸", "夜雨寄北") and "春望" not in titles
+
+
+def test_compose_from_text_tiny(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    make_char_dataset(tmp_path / "data" / "poems",
+                      "思歸\n孤燈照夜雨，故園何處歸。\n寒窗風不定，歸夢入柴扉。\n\n夜雨\n巴山夜雨時，故園無人歸。\n\n" * 100)
+    main(["train", "shakespeare_char_mac", "data_dir=data/poems", "out_dir=runs/p", "max_iters=10", "lr_decay_iters=10",
+          "eval_interval=5", "eval_iters=2", "batch_size=4", "block_size=32", "n_layer=1", "n_embd=16", "n_head=2",
+          "sample_tokens=5", "device='cpu'"])
+    main(["compose", "runs/p", "--text", "想家，下雨的晚上", "--form", "五言絕句", "-n", "4", "--device", "cpu"])
+    out = capsys.readouterr().out
+    assert "query understanding" in out and "imagery" in out and "candidates, ranked" in out

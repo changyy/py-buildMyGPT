@@ -100,7 +100,7 @@ def rank(candidates, form="any", imagery=None, index=None, losses=None, weights=
     weights = dict(weights or WEIGHTS)
     rows = []
     for i, poem in enumerate(candidates):
-        rows.append({"poem": poem, "form": score_form(poem, form), "imagery": score_imagery(poem, imagery),
+        rows.append({"i": i, "poem": poem, "form": score_form(poem, form), "imagery": score_imagery(poem, imagery),
                      "originality": score_originality(poem, index), "loss": losses[i] if losses else None,
                      "penalty": repetition_penalty(poem)})
     if losses:
@@ -117,16 +117,14 @@ def rank(candidates, form="any", imagery=None, index=None, losses=None, weights=
     return sorted(rows, key=lambda r: -r["score"])
 
 
-def compose(run_dir, title, imagery=None, form="any", n=20, temperature=0.8, top_k=50, seed=1, start="",
-            device=None, data_dir=None, max_new_tokens=None):
+def load_model(run_dir, device=None, data_dir=None):
+    """回傳 (model, encode, decode, np_dtype, data_dir, device)。"""
     import numpy as np
     import torch
 
     from .model import GPT, GPTConfig
     from .train import load_codec
 
-    if form not in FORMS:
-        raise SystemExit(f"unknown form {form!r}; choose from {', '.join(FORMS)}")
     device = device or ("cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu"))
     ckpt = torch.load(os.path.join(run_dir, "ckpt.pt"), map_location="cpu")
     model = GPT(GPTConfig(**ckpt["model_args"]))
@@ -139,6 +137,13 @@ def compose(run_dir, title, imagery=None, form="any", n=20, temperature=0.8, top
     meta = pickle.load(open(meta_path, "rb"))
     encode, decode = load_codec(meta)
     np_dtype = np.uint16 if meta["vocab_size"] < 65536 else np.uint32
+    return model, encode, decode, np_dtype, data_dir, device
+
+
+def generate(model, encode, decode, title, form="any", n=20, temperature=0.8, top_k=50, seed=1, start="",
+             device="cpu", max_new_tokens=None):
+    """以「詩題\n」為開頭產生 n 首候選，回傳 (candidates, losses)。losses 是每首內文的平均 loss（通順度）。"""
+    import torch
 
     prompt = f"{title}\n{start}"
     ids = encode(prompt)
@@ -166,6 +171,16 @@ def compose(run_dir, title, imagery=None, form="any", n=20, temperature=0.8, top
             target = t[0, 1:]
             nll = -logp[head - 1:].gather(-1, target[head - 1:, None]).squeeze(-1)
             losses.append(float(nll.mean()))
+    return candidates, losses
+
+
+def compose(run_dir, title, imagery=None, form="any", n=20, temperature=0.8, top_k=50, seed=1, start="",
+            device=None, data_dir=None, max_new_tokens=None):
+    if form not in FORMS:
+        raise SystemExit(f"unknown form {form!r}; choose from {', '.join(FORMS)}")
+    model, encode, decode, np_dtype, data_dir, device = load_model(run_dir, device, data_dir)
+    candidates, losses = generate(model, encode, decode, title, form, n, temperature, top_k, seed, start, device,
+                                  max_new_tokens)
     index = build_clause_index(data_dir, decode, np_dtype) if os.path.exists(os.path.join(data_dir, "train.bin")) else None
     return rank(candidates, form=form, imagery=imagery, index=index, losses=losses), index is not None
 
