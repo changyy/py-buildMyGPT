@@ -132,6 +132,12 @@ def cmd_prepare(a):
         from .data.poetry import prepare
         prepare(a.out, collection=a.collection, author=a.author, val_percent=a.val_percent, min_freq=a.min_freq,
                 expect=a.expect, keep_cache=not a.no_cache)
+    elif a.source == "text":
+        from .data.text import prepare
+        if not (a.input and a.out):
+            sys.exit("usage: buildmygpt prepare text --input <file|dir> [--input ...] --out data/<name>")
+        prepare(a.input, a.out, val_percent=a.val_percent, min_freq=a.min_freq, raw=a.raw,
+                extra_chars=a.extra_chars, expect=a.expect)
     else:
         from .data.pairs import DEFAULT_PROMPT, prepare_from_jsonl
         if not (a.jsonl and a.meta and a.out):
@@ -287,15 +293,18 @@ def build_parser():
     s.add_argument("--data-dir")
     s.set_defaults(fn=cmd_attention)
 
-    s = sp.add_parser("prepare", help="prepare data: shakespeare | poetry (全唐詩/宋詩 + title pairs) | pairs (your JSONL)")
-    s.add_argument("source", choices=["shakespeare", "poetry", "pairs"])
+    s = sp.add_parser("prepare", help="prepare data: text (your files) | shakespeare | poetry (全唐詩/宋詩 + title pairs) | pairs (your JSONL)")
+    s.add_argument("source", choices=["text", "shakespeare", "poetry", "pairs"])
     s.add_argument("--out")
     s.add_argument("--collection", default="tang", choices=["tang", "song"], help="poetry: 全唐詩 or 宋詩")
     s.add_argument("--author", help="poetry: keep one author only, e.g. 蘇軾")
-    s.add_argument("--min-freq", type=int, default=1, help="poetry: rarer characters become <unk>")
-    s.add_argument("--expect", help="poetry: stats.json from an earlier build; fail if the rebuilt data differs")
+    s.add_argument("--min-freq", type=int, default=1, help="text/poetry: rarer characters become <unk>")
+    s.add_argument("--expect", help="text/poetry: stats.json from an earlier build; fail if the rebuilt data differs")
     s.add_argument("--no-cache", action="store_true", help="poetry: delete the downloaded JSON after building (re-download next time)")
     s.add_argument("--val-percent", type=float, default=5.0)
+    s.add_argument("--input", action="append", help="text: a .txt/.md file or a folder of them (repeatable); one file is split by blank lines")
+    s.add_argument("--raw", action="store_true", help="text: keep .md files as-is (default strips front matter, code blocks, images, HTML)")
+    s.add_argument("--extra-chars", default="", help="text: characters to keep in the vocabulary, e.g. a task prompt for prepare pairs")
     s.add_argument("--jsonl", help='pairs: one {"input": ..., "output": ..., "split": optional} per line')
     s.add_argument("--meta", help="pairs: meta.pkl whose vocabulary to reuse (the pretraining corpus)")
     s.add_argument("--prompt", help="pairs: text between input and output (default: newline + 標題：)")

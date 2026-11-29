@@ -102,10 +102,27 @@ rebuilds it in about a minute and checks the fingerprint (`--no-cache` deletes t
 
 ## Your own data
 
-- **Corpus**: write a small script in the workspace's `scripts/` that produces `train.bin` / `val.bin` / `meta.pkl`
-  (format in `scripts/README.md`), then `buildmygpt train <config> data_dir=data/<name>`.
-- **Task**: write `{"input": ..., "output": ...}` lines to a JSONL file, `buildmygpt prepare pairs` it with your corpus's
-  `meta.pkl`, fine-tune with `task="pairs"` + `init_from="finetune"`, and check it with `buildmygpt evaluate`.
+Any text works — notes, articles, a novel, lyrics, chat logs. Make an *xxx*GPT in three commands:
+
+```bash
+buildmygpt prepare text --input my_texts/ --out data/mytext      # a folder of .txt / .md (or one file)
+buildmygpt train text_char_mac data_dir=data/mytext out_dir=runs/mytext_mac
+buildmygpt sample runs/mytext_mac --start "今天"
+```
+
+- **Corpus** (`prepare text`): each file is a document (one file is split into paragraphs at blank lines); train / val
+  are split by document with a hash, so the same document is never on both sides and a rebuild is identical.
+  `.md` front matter, code blocks, images and HTML are stripped (`--raw` keeps them); `--min-freq N` turns rarer
+  characters into `<unk>`; `stats.json` holds a sha256 fingerprint for `--expect`. Character-level, so Chinese,
+  Japanese and English all work without a tokenizer download.
+- **Model size**: `text_char_mac` is 4 layers × 192 (≈2–4M parameters depending on vocabulary) with early stopping —
+  right for a few hundred thousand to a few million characters. `text_char_a100` (≈30M) needs millions of
+  characters or it memorises. On Colab: `buildmygpt colab run text_char_a100 --upload-data`.
+- **Task** (input → output, e.g. article → title): write `{"input": ..., "output": ...}` lines to a JSONL file,
+  `buildmygpt prepare pairs` it with your corpus's `meta.pkl` (the default prompt's characters are already in a
+  `prepare text` vocabulary; add others with `--extra-chars`), fine-tune with `task="pairs"` + `init_from="finetune"`,
+  and check it with `buildmygpt evaluate`. Keep val examples out of the pretraining corpus.
+- Custom formats: any script that writes `train.bin` / `val.bin` / `meta.pkl` (format in the workspace's `scripts/README.md`).
 
 ## Workspace layout (`buildmygpt init`)
 
@@ -131,6 +148,7 @@ mineGPT/
 | `micrograd gradcheck\|moons` | autograd experiments |
 | `attention check` | hand-written attention vs `scaled_dot_product_attention` and the model, causal-mask leak test |
 | `attention show <run> --text T` | top attended positions per token (`--layer`, `--head`, `--topk`) |
+| `prepare text --input F\|DIR --out D` | your .txt / .md files → char-level `train.bin` / `val.bin` / `meta.pkl`, split by document; `--min-freq`, `--raw`, `--extra-chars`, `--expect` |
 | `prepare shakespeare` | download tiny shakespeare → `train.bin` / `val.bin` / `meta.pkl` |
 | `prepare poetry [--collection tang\|song] [--author 蘇軾]` | chinese-poetry (pinned commit) → LM corpus + content → title pairs; `--no-cache`, `--expect` |
 | `prepare pairs --jsonl F --meta M --out D` | your `{"input","output"}` JSONL → pairs reusing an existing vocabulary |

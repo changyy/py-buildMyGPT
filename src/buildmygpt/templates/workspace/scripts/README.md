@@ -7,9 +7,10 @@
 | `keep_run.sh <run> [notes_subdir]` | copy `runs/<run>/{log.jsonl,sample.txt}` into `notes/<subdir>/<run>/` + `summary.md` (JOURNAL draft) |
 | `a100_roundtrip.sh push [dataset]` / `pull <run> [--ckpt]` | Google Drive up/down via rclone; `pull` ends with `keep_run.sh <run> 05_a100` |
 
-Add your own helpers here — most importantly, a script that prepares **your own corpus**.
+Add your own helpers here. For **your own corpus**, start with `buildmygpt prepare text --input <file|dir> --out data/<name>`
+(.txt / .md, split by document, fingerprinted); write a script only when your data needs custom parsing.
 
-## Dataset format
+## Dataset format (for custom scripts)
 
 `buildmygpt train` reads `data_dir/`:
 
@@ -30,11 +31,11 @@ pickle.dump({"vocab_size": len(chars), "stoi": stoi, "itos": dict(enumerate(char
 ```
 
 Then `buildmygpt tokenizers my_corpus.txt` to compare tokenizers, and
-`buildmygpt train shakespeare_char_mac data_dir=data/my_corpus out_dir=runs/my_corpus_mac` for a first run.
+`buildmygpt train text_char_mac data_dir=data/my_corpus out_dir=runs/my_corpus_mac` for a first run.
 
 ## Your own task (input → output)
 
-1. Pretrain on your corpus (dataset format above), e.g. `data/my_corpus`.
+1. Pretrain on your corpus (`prepare text` or the dataset format above), e.g. `data/my_corpus`.
 2. Write the task as JSONL, one example per line; add `"split": "val"` to pin the split to the one your corpus used,
    otherwise it is decided by a hash (keep val examples out of the pretraining corpus, or the evaluation is leaked):
    ```json

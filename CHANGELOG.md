@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.20261130.1010600
+
+- `prepare text --input <file|dir> --out data/<name>`: turn your own .txt / .md files into a char-level corpus — any
+  text becomes an *xxx*GPT. Train / val are split by document (one file: by blank-line paragraph) with a hash, so the
+  same document is never on both sides; .md front matter, code blocks, images and HTML are stripped (`--raw` keeps
+  them); `--min-freq` → `<unk>`; the vocabulary already holds the `prepare pairs` default prompt (`--extra-chars`
+  for more); `stats.json` with a sha256 fingerprint and `--expect`.
+- Builtin configs `text_char_mac` (4 × 192, early stopping) and `text_char_a100` (≈30M) with `data_dir=data/text`.
+- Checked on a MacBook M1 Pro: tiny shakespeare as one input file → 7,222 paragraphs, 1.06M training characters;
+  `text_char_mac` 500 steps, val loss 4.25 → 2.07 in 0.6 min.
+
 ## 1.20261129.1151348
 
 - `sample --seed N`: choose the random seed (default 42, as before). The same seed gives the same text; change it to see

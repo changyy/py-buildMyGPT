@@ -442,3 +442,44 @@ def test_pack_out_name_sets_model_name(tmp_path, monkeypatch):
         assert json.loads(t.extractfile("manifest.json").read())["name"] == "short"
     main(["import", "backup/short.tar.xz"])
     assert (tmp_path / "models" / "short" / "ckpt.pt").exists()
+
+
+def test_prepare_text_folder_and_single_file(tmp_path, capsys):
+    from buildmygpt.data.text import clean_markdown
+
+    md = "---\ntitle: x\ndraft: true\n---\n# 標題\n\n![img](a.png) 看[這裡](https://e.x)。<br>\n\n```py\nprint(1)\n```\n結尾\n"
+    assert clean_markdown(md).split() == ["#", "標題", "看這裡。", "結尾"]
+
+    src = tmp_path / "src"
+    (src / "sub").mkdir(parents=True)
+    (src / ".git").mkdir()
+    (src / ".git" / "skip.txt").write_text("不該被讀到", encoding="utf-8")
+    for i in range(40):
+        (src / ("sub" if i % 2 else "") / f"doc{i:02d}.{'md' if i % 3 else 'txt'}").write_text(
+            f"第{i}篇文章。今天天氣很好，我們去公園散步。\r\n\n第二段{i}。\n", encoding="utf-8")
+    out = tmp_path / "data"
+    main(["prepare", "text", "--input", str(src), "--out", str(out), "--val-percent", "20", "--min-freq", "2"])
+    stats = json.loads((out / "stats.json").read_text(encoding="utf-8"))
+    meta = pickle.load(open(out / "meta.pkl", "rb"))
+    assert stats["files"] == 40 and stats["split_by"] == "file"
+    assert stats["docs_train"] + stats["docs_val"] == 40 and stats["docs_val"] > 0
+    assert meta["itos"][0] == "<unk>" and all(c in meta["stoi"] for c in "\n標題：")  # prepare pairs prompt
+    assert "\r" not in meta["stoi"] and "該" not in meta["stoi"]
+    train = np.fromfile(out / "train.bin", dtype=np.uint16)
+    assert len(train) == stats["chars_train"]
+    # deterministic rebuild, checked against the fingerprint
+    main(["prepare", "text", "--input", str(src), "--out", str(out), "--val-percent", "20", "--min-freq", "2",
+          "--expect", str(out / "stats.json")])
+    assert "fingerprint OK" in capsys.readouterr().out
+
+    book = tmp_path / "book.txt"
+    book.write_text("\n\n".join(f"第{i}段，山高水長。" for i in range(30)), encoding="utf-8")
+    main(["prepare", "text", "--input", str(book), "--out", str(tmp_path / "book")])
+    st = json.loads((tmp_path / "book" / "stats.json").read_text(encoding="utf-8"))
+    assert st["split_by"] == "paragraph" and st["docs_train"] + st["docs_val"] == 30 and st["docs_val"] >= 1
+
+    run = tmp_path / "run"
+    main(["train", "text_char_mac", f"data_dir={out}", f"out_dir={run}", "max_iters=6", "lr_decay_iters=6",
+          "eval_interval=3", "eval_iters=2", "batch_size=4", "block_size=16", "n_layer=1", "n_embd=16", "n_head=2",
+          "sample_tokens=10", "device='cpu'"])
+    assert (run / "ckpt.pt").exists()
