@@ -3,8 +3,10 @@
 用 Search Engine 的語言理解這個模型：
 - token embedding  ≈ 每個 term 的向量表示（取代 one-hot 的詞典 id）
 - self-attention   ≈ 每個位置對「前文」做一次 soft retrieval：
-    Q（我要找什麼）· K（每個前文位置的索引鍵）→ 相關度分數 → softmax 成權重 → 加權取 V（內容）
-  causal mask 確保只能檢索「過去」，就像 N-gram 只看前 n-1 個字，但 n 變成整個 context，且權重是學出來的。
+    Q（這個位置為了預測下一個字，還需要從前文找到什麼資訊）· K（前文每個位置有哪些特徵可以被找到）
+    → 相關度分數 → softmax 成權重 → 加權取 V（前文每個位置被挑中時交出去的資料）
+  causal mask 確保只能檢索「過去」。統計式 n-gram 語言模型只看前 n-1 個字；這裡每個位置都能看整個 context，
+  而且「看哪裡」是學出來的。
 - MLP              ≈ 每個位置自己的特徵轉換（不跨位置），大部分參數與「知識」在這。
 - lm_head          ≈ 對整個詞典打分數，取 softmax 得到下一個 token 的機率分佈。
 """
