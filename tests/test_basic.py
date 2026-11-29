@@ -49,6 +49,23 @@ def test_train_tiny_and_resume(tmp_path):
     assert evals[-1]["iter"] == 30
 
 
+def test_sample_seed(tmp_path, capsys):
+    data = tmp_path / "data"
+    make_char_dataset(data, "這是一段測試文字，用來訓練小模型。hello world\n" * 300)
+    run = tmp_path / "run"
+    main(["train", "shakespeare_char_mac", f"data_dir={data}", f"out_dir={run}", "max_iters=10", "lr_decay_iters=10",
+          "eval_interval=10", "eval_iters=2", "batch_size=4", "block_size=32", "n_layer=1", "n_embd=16", "n_head=2",
+          "sample_tokens=10", "device='cpu'"])
+    capsys.readouterr()
+
+    def gen(seed):
+        main(["sample", str(run), "--start", "這", "-n", "2", "--tokens", "30", "--seed", str(seed)])
+        return capsys.readouterr().out
+
+    assert gen(3) == gen(3)                      # same seed → same text
+    assert gen(3) != gen(4)                      # different seed → different text
+
+
 def test_config_override():
     c = parse_config(["shakespeare_char_mac", "max_iters=7", "dropout=0.3"])
     assert c["max_iters"] == 7 and c["dropout"] == 0.3 and c["n_layer"] == 4

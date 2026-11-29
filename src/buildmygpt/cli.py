@@ -159,7 +159,7 @@ def cmd_train(a):
 def cmd_sample(a):
     from .nanogpt.sample import sample
     sample(a.out_dir, start=a.start, num_samples=a.n, max_new_tokens=a.tokens, temperature=a.temperature,
-           top_k=a.top_k, data_dir=a.data_dir)
+           top_k=a.top_k, seed=a.seed, data_dir=a.data_dir)
 
 
 def cmd_complete(a):
@@ -319,6 +319,7 @@ def build_parser():
     s.add_argument("--tokens", type=int, default=300)
     s.add_argument("--temperature", type=float, default=0.8)
     s.add_argument("--top-k", type=int, default=200)
+    s.add_argument("--seed", type=int, default=42, help="random seed; the same seed gives the same text (default 42)")
     s.add_argument("--data-dir")
     s.set_defaults(fn=cmd_sample)
 

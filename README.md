@@ -136,7 +136,7 @@ mineGPT/
 | `prepare pairs --jsonl F --meta M --out D` | your `{"input","output"}` JSONL → pairs reusing an existing vocabulary |
 | `tokenizers <corpus.txt>` | char unigram/bigram vs GPT-2 / cl100k / o200k BPE |
 | `train <config> [k=v ...]` | train; `--help-keys` lists keys and builtin configs; ablations `use_pos_emb=False`, `causal=False`; fine-tune `task=pairs init_from=finetune init_ckpt=...`; `early_stop_patience` |
-| `sample <run>` | generate text from a checkpoint |
+| `sample <run> [--seed N]` | generate text from a checkpoint; the same seed gives the same text (default 42) |
 | `compose <run> --title T [--imagery a,b] [--form 五言絕句] [-n 20]` | poems from a title, ranked by form / imagery / originality / fluency |
 | `complete <run> --text T` | task model: input → output (e.g. poem → title) |
 | `evaluate <run> [-n 300]` | task model on val pairs vs TF-IDF keywords and the most common title |

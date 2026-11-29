@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.20261129.1151348
+
+- `sample --seed N`: choose the random seed (default 42, as before). The same seed gives the same text; change it to see
+  other samples from the same model.
+
 ## 1.20261129.1105647
 
 First version.
