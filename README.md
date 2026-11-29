@@ -9,12 +9,22 @@ runs, on a Colab GPU (L4 / A100) for real ones, all from the terminal. The model
 [nanoGPT](https://github.com/karpathy/nanoGPT); this project is not affiliated with it.
 
 ```bash
+# your own text → your own xxxGPT (a folder of .txt / .md, or one file)
+buildmygpt prepare text --input my_texts/ --out data/mytext
+buildmygpt train text_char_mac data_dir=data/mytext out_dir=runs/mytext_mac
+buildmygpt sample runs/mytext_mac --start "今天"
+```
+
+```bash
+# or start from public data: 全唐詩 → a poem goes in, its title comes out; write poems from a title
 buildmygpt init mineGPT && cd mineGPT
-scripts/title_demo.sh                                    # public data: a poem goes in, its title comes out
+scripts/title_demo.sh
 buildmygpt compose runs/tang_char_mac --title 夜雨思歸 --form 五言絕句
 ```
 
 ## Features
+
+- 📝 **Any text in** — `prepare text` turns a folder of .txt / .md (or one file) into a training corpus, split by document and fingerprinted; Chinese, Japanese and English work at the character level
 
 - 🧪 **Learn by building** — micrograd, an annotated GPT, hand-written attention checked against PyTorch, ablation switches, tokenizer experiments
 - 📚 **Public, reproducible data** — 全唐詩 (Complete Tang Poems) at a pinned commit, with a sha256 fingerprint so everyone trains on byte-identical data
