@@ -1,12 +1,21 @@
-# Manual only (Actions tab → CI → Run workflow) to save Actions minutes.
-# Add `push` / `pull_request` triggers when the repository goes public.
+# Unit tests on every push to main and every pull request (CPU torch, a few minutes).
+# Docs-only changes are skipped; a newer push cancels the run still in progress. Can also be run by hand.
 name: CI
 
 on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
