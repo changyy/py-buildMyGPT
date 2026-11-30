@@ -24,6 +24,27 @@ FORMAT = "buildmygpt-model/1"
 FILES = ("ckpt.pt", "meta.pkl", "log.jsonl", "sample.txt")
 
 
+
+def usage_hint(model_dir):
+    """任務模型用 complete；語言模型用 sample / compose。依 log.jsonl 記錄的 task 判斷
+    （meta.pkl 有 pairs 不代表是任務模型：prepare poetry 的詞典本來就帶著詩題任務的設定）。"""
+    task = "lm"
+    try:
+        for line in open(os.path.join(model_dir, "log.jsonl"), encoding="utf-8"):
+            rec = json.loads(line)
+            if rec.get("event") == "start":
+                task = rec.get("config", {}).get("task", "lm")
+    except (OSError, ValueError):
+        pass
+    if task == "pairs":
+        try:
+            end = pickle.load(open(os.path.join(model_dir, "meta.pkl"), "rb")).get("pairs", {}).get("end", "\n")
+        except Exception:  # noqa: BLE001
+            end = "\n"
+        return f"buildmygpt complete {model_dir} --text '...'" + (" --max-tokens 80" if len(end) > 1 else "")
+    return f"buildmygpt sample {model_dir} --start '...'   |   buildmygpt compose {model_dir} --title ..."
+
+
 def _sha256(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -85,7 +106,7 @@ def import_model(archive, out_dir=None, force=False):
     print(f"  model: {manifest['model_args'].get('n_layer')} layers / {manifest['model_args'].get('n_embd')} dims, "
           f"vocab {manifest['vocab_size']:,}, best val {manifest['best_val_loss']:.4f} @ iter {manifest['iter']}, "
           f"made with buildMyGPT {manifest['buildmygpt_version']}")
-    print(f"  use it:  buildmygpt sample {out_dir} --start '...'   |   buildmygpt compose {out_dir} --title ...")
+    print(f"  use it:  {usage_hint(out_dir)}")
     return out_dir, manifest
 
 
@@ -127,5 +148,5 @@ def export(run_dir, out_dir=None, fp32=False, data_dir=None, archive=None):
         print(f"packed {archive} {os.path.getsize(archive) / 1e6:.1f} MB (manifest with sha256 of "
               f"{len(manifest['files'])} files) — import elsewhere with: buildmygpt import {os.path.basename(archive)}")
         return archive
-    print(f"use it anywhere buildMyGPT is installed:  buildmygpt sample {out_dir} --start '...'")
+    print(f"use it anywhere buildMyGPT is installed:  {usage_hint(out_dir)}")
     return out_dir

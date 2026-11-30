@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.20261130.1094422
+
+- Constrained decoding for poems: `complete --form 五言絕句` (and 七言絕句 / 五言律詩 / 七言律詩) and `compose --strict`
+  force the form while generating — a title of Chinese characters, then exactly 5 (or 7) characters, 「，」, 5 (or 7),
+  「。？！」 per couplet. Malformed lines can no longer appear; the model still decides the words. `--rep-penalty`
+  (e.g. 1.3) discourages characters already used in the poem, and three identical characters in a row are banned.
+- `complete --seed N`: reproducible sampling with `--temperature > 0`.
+- `import` / `export` suggest `complete` for task models (decided by the logged `task`, not by the vocabulary) and
+  `sample` / `compose` for language models.
+
 ## 1.20261130.1085801
 
 - Multi-line task outputs: `prepare pairs --end` sets the end-of-output marker (default newline). Use `$'\n\n'` when

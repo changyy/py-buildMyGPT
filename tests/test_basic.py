@@ -551,3 +551,28 @@ def test_pairs_multiline_output_end_marker(tmp_path):
     assert out == poem                                             # both lines, cut at "\n\n"
     y = model.generate(torch.tensor([prompt_ids]), 60, temperature=0, stop_seq=encode("\n\n"))
     assert y.size(1) == len(prompt_ids) + len(poem) + 2            # stopped right after the marker, not at 60
+
+
+def test_constrained_decoding_always_keeps_the_form():
+    import re
+    import torch
+    from buildmygpt.nanogpt import constrained
+    from buildmygpt.nanogpt.model import GPT, GPTConfig
+
+    chars = ["<unk>"] + list("\n，。？！：春風夜雨孤燈故園歸思明月山水花落天涯人不見長安") + list("abc")
+    stoi = {c: i for i, c in enumerate(chars)}
+    itos = dict(enumerate(chars))
+    torch.manual_seed(0)
+    model = GPT(GPTConfig(block_size=64, vocab_size=len(chars), n_layer=1, n_head=1, n_embd=8))  # untrained: random
+    x = torch.tensor([[stoi[c] for c in "春風："]] * 8)
+    for form, size in (("五言絕句", 5), ("七言絕句", 7)):
+        outs = constrained.generate(model, x, 40, stoi, itos, form, title=True, temperature=1.0, top_k=None,
+                                    rep_penalty=1.3)
+        line = f"[^，。？！\\n]{{{size}}}，[^，。？！\\n]{{{size}}}[。？！]"
+        for o in outs:
+            title, body = o.split("\n", 1)
+            assert 1 <= len(title) <= constrained.MAX_TITLE and re.fullmatch(r"[^\W\d_a-z]+", title)
+            assert re.fullmatch(f"{line}\\n{line}", body), o
+            assert not re.search(r"(.)\1\1", body) and not re.search(r"(.)\1", title)
+    body = constrained.generate(model, x, 40, stoi, itos, "五言絕句", title=False, temperature=0)[0]
+    assert re.fullmatch(r"[^，。？！\n]{5}，[^，。？！\n]{5}[。？！]\n[^，。？！\n]{5}，[^，。？！\n]{5}[。？！]", body)

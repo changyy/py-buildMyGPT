@@ -174,7 +174,8 @@ def cmd_complete(a):
     text = Path(a.file).read_text(encoding="utf-8") if a.file else a.text
     if not text:
         sys.exit("usage: buildmygpt complete <run_dir> --text TEXT | --file PATH")
-    complete_cli(a.run_dir, text, data_dir=a.data_dir, temperature=a.temperature, num=a.num, max_tokens=a.max_tokens)
+    complete_cli(a.run_dir, text, data_dir=a.data_dir, temperature=a.temperature, num=a.num, max_tokens=a.max_tokens,
+                 form=a.form, rep_penalty=a.rep_penalty, seed=a.seed)
 
 
 def cmd_evaluate(a):
@@ -190,14 +191,16 @@ def cmd_compose(a):
         from .nanogpt import vernacular
         rows, query = vernacular.compose_from_text(a.run_dir, text, form=a.form, n=a.num, titles=a.titles,
                                                    imagery=imagery or None, title=a.title, temperature=a.temperature,
-                                                   seed=a.seed, device=a.device, data_dir=a.data_dir)
+                                                   seed=a.seed, device=a.device, data_dir=a.data_dir,
+                                                   strict=a.strict, rep_penalty=a.rep_penalty)
         vernacular.print_query(query)
         vernacular.print_ranked(rows, top=a.top)
         return
     if not a.title:
         sys.exit("usage: buildmygpt compose <run> --title T [--imagery a,b]   or   compose <run> --text \"白話文\"")
     rows, has_index = compose(a.run_dir, a.title, imagery=imagery, form=a.form, n=a.num, temperature=a.temperature,
-                              seed=a.seed, start=a.start or "", device=a.device, data_dir=a.data_dir)
+                              seed=a.seed, start=a.start or "", device=a.device, data_dir=a.data_dir,
+                              strict=a.strict, rep_penalty=a.rep_penalty)
     print_ranked(rows, a.title, top=a.top, has_index=has_index)
 
 
@@ -353,6 +356,9 @@ def build_parser():
     s.add_argument("--temperature", type=float, default=0.0, help="0 = greedy")
     s.add_argument("-n", "--num", type=int, default=1)
     s.add_argument("--max-tokens", type=int, default=48, help="longest output; generation stops earlier at the task's end marker")
+    s.add_argument("--form", help="the output is a poem (title line + body): force 五言絕句 / 七言絕句 / 五言律詩 / 七言律詩 while generating")
+    s.add_argument("--rep-penalty", type=float, default=1.0, help="with --form: >1 discourages characters already used in the poem, e.g. 1.3")
+    s.add_argument("--seed", type=int, help="random seed for --temperature > 0; the same seed gives the same output")
     s.add_argument("--data-dir")
     s.set_defaults(fn=cmd_complete)
 
@@ -371,6 +377,8 @@ def build_parser():
     s.add_argument("--text", help="白話文 → poem: expand to classical words, pick imagery, find titles by BM25, then compose")
     s.add_argument("--text-file", help="like --text, read from a UTF-8 file")
     s.add_argument("--titles", type=int, default=3, help="--text: how many titles to write under (new + retrieved)")
+    s.add_argument("--strict", action="store_true", help="force the form while generating (needs a fixed --form, e.g. 五言絕句)")
+    s.add_argument("--rep-penalty", type=float, default=1.0, help="with --strict: >1 discourages repeated characters, e.g. 1.3")
     s.add_argument("--imagery", help="comma-separated images the poem should contain, e.g. 夜雨,孤燈,故園")
     s.add_argument("--form", default="any", help="any | 五言 | 七言 | 五言絕句 | 七言絕句 | 五言律詩 | 七言律詩")
     s.add_argument("--start", help="force the first characters of the poem")

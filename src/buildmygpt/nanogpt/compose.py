@@ -137,11 +137,12 @@ def load_model(run_dir, device=None, data_dir=None):
     meta = pickle.load(open(meta_path, "rb"))
     encode, decode = load_codec(meta)
     np_dtype = np.uint16 if meta["vocab_size"] < 65536 else np.uint32
+    model.codec = (meta.get("stoi"), meta.get("itos"))   # 格式限制解碼需要字 ↔ 編號
     return model, encode, decode, np_dtype, data_dir, device
 
 
 def generate(model, encode, decode, title, form="any", n=20, temperature=0.8, top_k=50, seed=1, start="",
-             device="cpu", max_new_tokens=None):
+             device="cpu", max_new_tokens=None, strict=False, rep_penalty=1.0, codec=None):
     """以「詩題\n」為開頭產生 n 首候選，回傳 (candidates, losses)。losses 是每首內文的平均 loss（通順度）。"""
     import torch
 
@@ -151,10 +152,19 @@ def generate(model, encode, decode, title, form="any", n=20, temperature=0.8, to
     max_new = max_new_tokens or ((size or 7) + 1) * (count or 8) + 8
     torch.manual_seed(seed)
     x = torch.tensor([ids] * n, dtype=torch.long, device=device)
-    with torch.no_grad():
-        y = model.generate(x, max_new, temperature=temperature, top_k=top_k)
-    # 候選 = 指定的開頭 + 模型接著寫的部分，再切出第一首詩
-    candidates = [parse_poem(start + decode(row[len(ids):])) for row in y.tolist()]
+    if strict:  # 格式限制解碼：生成時就保證每句字數與標點（見 constrained.py）
+        from . import constrained
+        stoi, itos = codec or model.codec
+        if not stoi:
+            raise SystemExit("--strict needs a character-level vocabulary (meta.pkl with stoi)")
+        bodies = constrained.generate(model, x, max_new, stoi, itos, form, title=False, temperature=temperature,
+                                      top_k=top_k, rep_penalty=rep_penalty, start=start)
+        candidates = [parse_poem(start + b) for b in bodies]
+    else:
+        with torch.no_grad():
+            y = model.generate(x, max_new, temperature=temperature, top_k=top_k)
+        # 候選 = 指定的開頭 + 模型接著寫的部分，再切出第一首詩
+        candidates = [parse_poem(start + decode(row[len(ids):])) for row in y.tolist()]
 
     # 通順度：以「詩題 + 內文」為輸入，算內文每個字的平均 loss
     losses = []
@@ -175,12 +185,12 @@ def generate(model, encode, decode, title, form="any", n=20, temperature=0.8, to
 
 
 def compose(run_dir, title, imagery=None, form="any", n=20, temperature=0.8, top_k=50, seed=1, start="",
-            device=None, data_dir=None, max_new_tokens=None):
+            device=None, data_dir=None, max_new_tokens=None, strict=False, rep_penalty=1.0):
     if form not in FORMS:
         raise SystemExit(f"unknown form {form!r}; choose from {', '.join(FORMS)}")
     model, encode, decode, np_dtype, data_dir, device = load_model(run_dir, device, data_dir)
     candidates, losses = generate(model, encode, decode, title, form, n, temperature, top_k, seed, start, device,
-                                  max_new_tokens)
+                                  max_new_tokens, strict=strict, rep_penalty=rep_penalty)
     index = build_clause_index(data_dir, decode, np_dtype) if os.path.exists(os.path.join(data_dir, "train.bin")) else None
     return rank(candidates, form=form, imagery=imagery, index=index, losses=losses), index is not None
 

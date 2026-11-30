@@ -186,7 +186,7 @@ def load_corpus_text(data_dir, decode, np_dtype):
 
 
 def compose_from_text(run_dir, text, form="any", n=40, titles=3, imagery=None, title=None, temperature=0.8,
-                      top_k=50, seed=1, device=None, data_dir=None):
+                      top_k=50, seed=1, device=None, data_dir=None, strict=False, rep_penalty=1.0):
     """回傳 (rows, query)：rows 跟 compose 一樣，另外多一個 "title"；query 記錄理解出來的詞、意象、詩題。"""
     if form not in FORMS:
         raise SystemExit(f"unknown form {form!r}; choose from {', '.join(FORMS)}")
@@ -209,7 +209,8 @@ def compose_from_text(run_dir, text, form="any", n=40, titles=3, imagery=None, t
     per = max(1, math.ceil(n / len(title_list)))
     cands, losses, owners = [], [], []
     for i, t in enumerate(title_list):
-        c, l = generate(model, encode, decode, t, form, per, temperature, top_k, seed + i, "", device)
+        c, l = generate(model, encode, decode, t, form, per, temperature, top_k, seed + i, "", device,
+                        strict=strict, rep_penalty=rep_penalty)
         cands += c
         losses += l
         owners += [t] * len(c)

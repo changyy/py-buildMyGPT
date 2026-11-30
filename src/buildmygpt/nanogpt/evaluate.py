@@ -85,12 +85,25 @@ def load_task_model(run_dir, data_dir=None, device=None):
     return model, meta, encode, decode, data_dir, device
 
 
-def complete_cli(run_dir, text, data_dir=None, temperature=0.0, num=1, max_tokens=48):
+def complete_cli(run_dir, text, data_dir=None, temperature=0.0, num=1, max_tokens=48, form=None, rep_penalty=1.0,
+                 seed=None):
     import torch
 
     from .tasks import complete
 
     model, meta, encode, decode, _, device = load_task_model(run_dir, data_dir)
+    if seed is not None:
+        torch.manual_seed(seed)
+    if form:  # 輸出是「詩題\n內文」：生成時就限制格式，一次產生 num 首
+        from . import constrained
+        p_ids = encode(meta["pairs"]["prompt"])
+        ids = encode(text)[: max(model.config.block_size - len(p_ids) - 40, 1)] + p_ids
+        x = torch.tensor([ids] * num, dtype=torch.long, device=device)
+        outs = constrained.generate(model, x, max_tokens, meta["stoi"], meta["itos"], form, title=True,
+                                    temperature=temperature, top_k=50 if temperature else None, rep_penalty=rep_penalty)
+        for o in outs:
+            print(o + ("\n" if num > 1 else ""))
+        return outs
     outs = []
     for _ in range(num):
         with torch.no_grad():
