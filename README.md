@@ -25,11 +25,11 @@ buildmygpt compose runs/tang_char_mac --title 夜雨思歸 --form 五言絕句
 ## Features
 
 - 📝 **Any text in** — `prepare text` turns a folder of .txt / .md (or one file) into a training corpus, split by document and fingerprinted; Chinese, Japanese and English work at the character level
-
 - 🧪 **Learn by building** — micrograd, an annotated GPT, hand-written attention checked against PyTorch, ablation switches, tokenizer experiments
 - 📚 **Public, reproducible data** — 全唐詩 (Complete Tang Poems) at a pinned commit, with a sha256 fingerprint so everyone trains on byte-identical data
-- 🎯 **Task models** — pretrain, then fine-tune on input → output pairs (poem → title), evaluated against TF-IDF keyword extraction
-- ✍️ **Compose** — generate candidate poems from a title and rank them like search results (form, imagery, originality, fluency)
+- 🎯 **Task models** — pretrain, then fine-tune on any input → output pairs from a JSONL file (poem → title, modern Chinese → poem; multi-line outputs too), evaluated against simple baselines
+- ✍️ **Compose** — generate candidate poems from a title or from a piece of modern Chinese and rank them like search results (form, imagery, originality, fluency)
+- 🎛️ **Controlled generation** — force a poem's form while generating, discourage repeats, write the start of the output yourself (`--prefix`), reproducible sampling (`--seed`)
 - ☁️ **Cloud GPU from the terminal** — Google's official Colab CLI: preflight check, automatic retry when no GPU is free, early stopping, guaranteed shutdown, compute units recorded
 - 📦 **Export / import** — trained models as one `.tar.xz` with a sha256 manifest (30M parameters → 54 MB)
 - 🤖 **Workspace + Claude Code skill** — `buildmygpt init` creates plan, journal, configs and scripts, and teaches an AI assistant the workflow
