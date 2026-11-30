@@ -96,6 +96,8 @@ def complete_cli(run_dir, text, data_dir=None, temperature=0.0, num=1, max_token
         torch.manual_seed(seed)
     if form:  # 輸出是「[說明行\n]詩題\n內文」：生成時就限制格式，一次產生 num 首
         from . import constrained
+        if "stoi" not in meta:
+            raise SystemExit("--form needs a character-level vocabulary (prepare text / poetry with --tokenizer char)")
         p_ids = encode(meta["pairs"]["prompt"])
         room = 40 + header_lines * (constrained.MAX_HEADER + 1)
         pre = encode(prefix) if prefix else []

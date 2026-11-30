@@ -65,10 +65,9 @@ def prepare_from_jsonl(path, out, meta_path, prompt=DEFAULT_PROMPT, end=DEFAULT_
 
     with open(meta_path, "rb") as f:
         meta = pickle.load(f)
-    if "stoi" not in meta:
-        raise ValueError("prepare pairs currently supports char-level meta.pkl (with stoi)")
-    encode, _ = load_codec(meta)
-    missing = sorted({c for c in prompt + end if c not in meta["stoi"]})
+    encode, _ = load_codec(meta)          # 字元級（stoi）或 tiktoken BPE（encoding）都可以
+    char = "stoi" in meta
+    missing = sorted({c for c in prompt + end if c not in meta["stoi"]}) if char else []
     if missing:
         raise ValueError(f"prompt/end characters not in vocabulary: {missing} — pick a prompt made of known characters")
     np_dtype = np.uint16 if meta["vocab_size"] < 65536 else np.uint32
@@ -85,7 +84,7 @@ def prepare_from_jsonl(path, out, meta_path, prompt=DEFAULT_PROMPT, end=DEFAULT_
             if end in outp:
                 raise ValueError(f"an output contains the end marker {end!r} — pick another --end (e.g. $'\\n\\n' for multi-line outputs)")
             split = r.get("split") or hash_split(inp + "\x00" + outp, val_percent)
-            unk += sum(c not in meta["stoi"] for c in outp)
+            unk += sum(c not in meta["stoi"] for c in outp) if char else 0
             examples.append((split, inp, outp))
     os.makedirs(out, exist_ok=True)
     counts = write_pairs(out, examples, encode, np_dtype, prompt, end)

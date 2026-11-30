@@ -24,7 +24,7 @@ buildmygpt compose runs/tang_char_mac --title 夜雨思歸 --form 五言絕句
 
 ## Features
 
-- 📝 **Any text in** — `prepare text` turns a folder of .txt / .md (or one file) into a training corpus, split by document and fingerprinted; Chinese, Japanese and English work at the character level
+- 📝 **Any text in** — `prepare text` turns a folder of .txt / .md (or one file) into a training corpus, split by document and fingerprinted; character level (Chinese, Japanese, small corpora) or GPT-2 BPE tokens like nanoGPT (`--tokenizer gpt2`, for English and large corpora)
 - 🧪 **Learn by building** — micrograd, an annotated GPT, hand-written attention checked against PyTorch, ablation switches, tokenizer experiments
 - 📚 **Public, reproducible data** — 全唐詩 (Complete Tang Poems) at a pinned commit, with a sha256 fingerprint so everyone trains on byte-identical data
 - 🎯 **Task models** — pretrain, then fine-tune on any input → output pairs from a JSONL file (poem → title, modern Chinese → poem; multi-line outputs too), evaluated against simple baselines
@@ -123,14 +123,23 @@ buildmygpt sample runs/mytext_mac --start "今天"
 - **Corpus** (`prepare text`): each file is a document (one file is split into paragraphs at blank lines); train / val
   are split by document with a hash, so the same document is never on both sides and a rebuild is identical.
   `.md` front matter, code blocks, images and HTML are stripped (`--raw` keeps them); `--min-freq N` turns rarer
-  characters into `<unk>`; `stats.json` holds a sha256 fingerprint for `--expect`. Character-level, so Chinese,
-  Japanese and English all work without a tokenizer download.
+  characters into `<unk>`; `stats.json` holds a sha256 fingerprint for `--expect`. Character-level by default, so
+  Chinese, Japanese and English all work without a tokenizer download.
+- **Tokenizer** (`--tokenizer gpt2`, also `cl100k_base` / `o200k_base`): tiktoken BPE as in nanoGPT — each file ends
+  with `<|endoftext|>` (one file stays one document). English packs ~3.4 characters into a token, so the model sees
+  more text per step; Chinese goes the other way — on 全唐詩 GPT-2 BPE averages 0.46 characters per token (≈2.2 tokens
+  per character; `o200k_base` 0.90), so keep Chinese at character level. The vocabulary is fixed at
+  50,257 tokens, which makes the embedding table the biggest part of a small model and needs more data. On tiny
+  shakespeare (1.06M characters) with `text_char_mac` on a MacBook: char 1.78M parameters, val 1.372 nats per
+  character in 2.6 min; GPT-2 BPE 11.4M parameters, val 1.325 nats per character (4.355 per token) in 12.3 min,
+  best at step 1,000 before it memorises — samples are made of real words. `sample` / `complete` decode BPE the
+  same way; `--form` / `compose --strict` need character level.
 - **Model size**: `text_char_mac` is 4 layers × 192 (≈2–4M parameters depending on vocabulary) with early stopping —
   right for a few hundred thousand to a few million characters. `text_char_a100` (≈30M) needs millions of
   characters or it memorises. On Colab: `buildmygpt colab run text_char_a100 --upload-data`.
 - **Task** (input → output, e.g. article → title): write `{"input": ..., "output": ...}` lines to a JSONL file,
   `buildmygpt prepare pairs` it with your corpus's `meta.pkl` (the default prompt's characters are already in a
-  `prepare text` vocabulary; add others with `--extra-chars`), fine-tune with `task="pairs"` + `init_from="finetune"`,
+  `prepare text` vocabulary; add others with `--extra-chars`; with a BPE vocabulary any prompt works), fine-tune with `task="pairs"` + `init_from="finetune"`,
   and check it with `buildmygpt evaluate`. Keep val examples out of the pretraining corpus. When an output spans
   several lines (a poem, a paragraph), add `--end $'\n\n'` so the newline inside it is not mistaken for the end, and
   give `complete` room with `--max-tokens`.
@@ -214,7 +223,7 @@ mineGPT/
 | `micrograd gradcheck\|moons` | autograd experiments |
 | `attention check` | hand-written attention vs `scaled_dot_product_attention` and the model, causal-mask leak test |
 | `attention show <run> --text T` | top attended positions per token (`--layer`, `--head`, `--topk`) |
-| `prepare text --input F\|DIR --out D` | your .txt / .md files → char-level `train.bin` / `val.bin` / `meta.pkl`, split by document; `--min-freq`, `--raw`, `--extra-chars`, `--expect` |
+| `prepare text --input F\|DIR --out D` | your .txt / .md files → `train.bin` / `val.bin` / `meta.pkl`, split by document; char-level (`--min-freq`, `--extra-chars`) or `--tokenizer gpt2` BPE; `--raw`, `--expect` |
 | `prepare shakespeare` | download tiny shakespeare → `train.bin` / `val.bin` / `meta.pkl` |
 | `prepare poetry [--collection tang\|song] [--author 蘇軾]` | chinese-poetry (pinned commit) → LM corpus + content → title pairs; `--no-cache`, `--expect` |
 | `prepare pairs --jsonl F --meta M --out D` | your `{"input","output"}` JSONL → pairs reusing an existing vocabulary; `--prompt`, `--end` (`$'\n\n'` for multi-line outputs) |

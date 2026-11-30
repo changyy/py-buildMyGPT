@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.20261130.1201243
+
+- `prepare text --tokenizer gpt2` (also `cl100k_base`, `o200k_base`): tiktoken BPE tokens as in nanoGPT, instead of
+  characters. Each file is one document ending with `<|endoftext|>`; a single file stays one document (paragraphs
+  joined by blank lines). `stats.json` adds `tokens_train` / `tokens_val` / `chars_per_token`; the fingerprint
+  (`--expect`) works the same. Training, `sample` and `complete` already decoded BPE vocabularies.
+- `prepare pairs` accepts a BPE `meta.pkl` too, so task fine-tuning works on top of a BPE-pretrained model.
+- `complete --form` stops with a clear message on a BPE vocabulary (forms are counted in characters).
+- Tiny shakespeare on a MacBook with `text_char_mac`: char 1.78M parameters, val 1.372 nats / character in 2.6 min;
+  GPT-2 BPE 11.4M parameters, 1.325 nats / character (4.355 / token) in 12.3 min, best at step 1,000.
+
 ## 1.20261130.1133232
 
 - Constrained decoding can start with free "header" lines before the title: `complete --form 五言絕句 --header-lines 1`

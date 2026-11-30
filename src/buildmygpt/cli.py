@@ -137,7 +137,7 @@ def cmd_prepare(a):
         if not (a.input and a.out):
             sys.exit("usage: buildmygpt prepare text --input <file|dir> [--input ...] --out data/<name>")
         prepare(a.input, a.out, val_percent=a.val_percent, min_freq=a.min_freq, raw=a.raw,
-                extra_chars=a.extra_chars, expect=a.expect)
+                extra_chars=a.extra_chars, expect=a.expect, tokenizer=a.tokenizer)
     else:
         from .data.pairs import DEFAULT_END, DEFAULT_PROMPT, prepare_from_jsonl
         if not (a.jsonl and a.meta and a.out):
@@ -320,6 +320,9 @@ def build_parser():
     s.add_argument("--input", action="append", help="text: a .txt/.md file or a folder of them (repeatable); one file is split by blank lines")
     s.add_argument("--raw", action="store_true", help="text: keep .md files as-is (default strips front matter, code blocks, images, HTML)")
     s.add_argument("--extra-chars", default="", help="text: characters to keep in the vocabulary, e.g. a task prompt for prepare pairs")
+    s.add_argument("--tokenizer", default="char", choices=["char", "gpt2", "cl100k_base", "o200k_base"],
+                   help="text: char (default; Chinese / Japanese / small corpora) or a tiktoken BPE — gpt2 (50,257 tokens) "
+                        "suits English and large corpora, like nanoGPT's openwebtext")
     s.add_argument("--jsonl", help='pairs: one {"input": ..., "output": ..., "split": optional} per line')
     s.add_argument("--meta", help="pairs: meta.pkl whose vocabulary to reuse (the pretraining corpus)")
     s.add_argument("--prompt", help="pairs: text between input and output (default: newline + 標題：)")

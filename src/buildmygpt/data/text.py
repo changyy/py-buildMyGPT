@@ -92,8 +92,34 @@ def _check(fp, expected, label):
     return True
 
 
-def prepare(inputs, out, val_percent=5.0, min_freq=1, raw=False, extra_chars="", expect=None):
+TOKENIZERS = ("char", "gpt2", "cl100k_base", "o200k_base")
+
+
+def _bpe_ids(split, name, one_file=False):
+    """tiktoken BPE：每份文件各自編碼，後面接 <|endoftext|>（跟 nanoGPT 的 openwebtext 一樣），文件之間不會黏在一起。
+    只有一個檔案時，段落是同一份文件的一部分：段落之間照字元級的做法用空行接起來，最後才接 <|endoftext|>。"""
     import numpy as np
+    import tiktoken
+
+    enc = tiktoken.get_encoding(name)
+    np_dtype = np.uint16 if enc.n_vocab < 65536 else np.uint32
+    ids = {}
+    for s in ("train", "val"):
+        toks = []
+        for doc in ([SEP.join(split[s]) + SEP] if one_file else split[s]):
+            toks.extend(enc.encode_ordinary(doc))
+            toks.append(enc.eot_token)
+        ids[s] = np.array(toks, dtype=np_dtype)
+    return enc, ids
+
+
+def prepare(inputs, out, val_percent=5.0, min_freq=1, raw=False, extra_chars="", expect=None, tokenizer="char"):
+    import numpy as np
+
+    if tokenizer not in TOKENIZERS:
+        raise SystemExit(f"--tokenizer must be one of {', '.join(TOKENIZERS)}, got {tokenizer!r}")
+    if tokenizer != "char" and (min_freq != 1 or extra_chars):
+        raise SystemExit("--min-freq / --extra-chars only apply to --tokenizer char (a BPE vocabulary is fixed)")
 
     if isinstance(inputs, str):
         inputs = [inputs]
@@ -113,6 +139,8 @@ def prepare(inputs, out, val_percent=5.0, min_freq=1, raw=False, extra_chars="",
             raise SystemExit("need at least two documents (files, or blank-line separated paragraphs) to split train / val")
         split["val"].append(split["train"].pop())
     text = {s: SEP.join(split[s]) + SEP for s in ("train", "val")}
+    if tokenizer != "char":
+        return _prepare_bpe(inputs, out, split, text, files, tokenizer, val_percent, raw, expected, expect)
 
     cnt = collections.Counter(text["train"])
     reserved = set(DEFAULT_PROMPT + DEFAULT_END + extra_chars)
@@ -147,6 +175,39 @@ def prepare(inputs, out, val_percent=5.0, min_freq=1, raw=False, extra_chars="",
     if stats["chars_train"] < 100_000:
         print(f"note: {stats['chars_train']:,} training characters is small — expect the model to memorise quickly; "
               "use a small model, dropout and early stopping (early_stop_patience)")
+    if expected and not _check(fp, expected, expect):
+        raise SystemExit(1)
+    return stats
+
+
+def _prepare_bpe(inputs, out, split, text, files, name, val_percent, raw, expected, expect):
+    enc, ids = _bpe_ids(split, name, one_file=len(files) == 1)
+    os.makedirs(out, exist_ok=True)
+    for s in ("train", "val"):
+        ids[s].tofile(os.path.join(out, f"{s}.bin"))
+    with open(os.path.join(out, "meta.pkl"), "wb") as f:
+        pickle.dump({"vocab_size": enc.n_vocab, "encoding": name}, f)
+    fp = {"source": _sha256(b"".join(_sha256(open(p, "rb").read()).encode() for p in files)),
+          "vocab": _sha256(f"tiktoken:{name}:{enc.n_vocab}".encode("utf-8"))}
+    for s in ("train", "val"):
+        fp[f"{s}.bin"] = _sha256(ids[s].astype("<u4").tobytes())
+    stats = {
+        "source": "prepare text " + " ".join(inputs), "files": len(files),
+        "split_by": "paragraph" if len(files) == 1 else "file",
+        "docs_train": len(split["train"]), "docs_val": len(split["val"]),
+        "chars_train": len(text["train"]), "chars_val": len(text["val"]),
+        "tokenizer": name, "vocab_size": enc.n_vocab,
+        "tokens_train": int(ids["train"].size), "tokens_val": int(ids["val"].size),
+        "chars_per_token": round(len(text["train"]) / max(1, ids["train"].size), 3),
+        "val_percent": val_percent, "markdown_cleaned": not raw,
+        "fingerprint": fp,
+    }
+    with open(os.path.join(out, "stats.json"), "w", encoding="utf-8") as f:
+        json.dump(stats, f, ensure_ascii=False, indent=2)
+    print(json.dumps({k: v for k, v in stats.items() if k != "fingerprint"}, ensure_ascii=False, indent=2))
+    if stats["tokens_train"] < 100_000:
+        print(f"note: {stats['tokens_train']:,} training tokens is small for a {enc.n_vocab:,}-token vocabulary — most "
+              "BPE tokens are never seen; --tokenizer char suits small corpora better")
     if expected and not _check(fp, expected, expect):
         raise SystemExit(1)
     return stats

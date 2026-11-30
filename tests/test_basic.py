@@ -590,3 +590,62 @@ def test_constrained_decoding_always_keeps_the_form():
     for o in constrained.generate(model, x, 40, stoi, itos, "五言絕句", title=True, temperature=1.0, top_k=None,
                                   start="春風\n"):
         assert re.fullmatch(f"{line5}\n{line5}", o), o
+
+
+def test_prepare_text_gpt2_bpe_train_sample_and_pairs(tmp_path, capsys):
+    import pytest
+    import tiktoken
+
+    enc = tiktoken.get_encoding("gpt2")
+    src = tmp_path / "src"
+    src.mkdir()
+    docs = [f"Story {i}. The quick brown fox jumps over the lazy dog, again and again." for i in range(30)]
+    for i, d in enumerate(docs):
+        (src / f"s{i:02d}.txt").write_text(d + "\n", encoding="utf-8")
+    out = tmp_path / "bpe"
+    main(["prepare", "text", "--input", str(src), "--out", str(out), "--tokenizer", "gpt2", "--val-percent", "20"])
+    stats = json.loads((out / "stats.json").read_text(encoding="utf-8"))
+    meta = pickle.load(open(out / "meta.pkl", "rb"))
+    assert meta == {"vocab_size": 50257, "encoding": "gpt2"} and stats["tokenizer"] == "gpt2"
+    train = np.fromfile(out / "train.bin", dtype=np.uint16)
+    assert len(train) == stats["tokens_train"] and stats["chars_per_token"] > 2   # English: several chars per token
+    # every document ends with <|endoftext|>, and decoding gives the documents back
+    parts = enc.decode(train.tolist()).split("<|endoftext|>")
+    assert parts[-1] == "" and all(p.rstrip("\n") in docs for p in parts[:-1])
+    assert (train == enc.eot_token).sum() == stats["docs_train"]
+    main(["prepare", "text", "--input", str(src), "--out", str(out), "--tokenizer", "gpt2", "--val-percent", "20",
+          "--expect", str(out / "stats.json")])
+    assert "fingerprint OK" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        main(["prepare", "text", "--input", str(src), "--out", str(tmp_path / "x"), "--tokenizer", "gpt2",
+              "--min-freq", "2"])
+    # one file: paragraphs stay one document (blank lines between them), a single <|endoftext|> at the end
+    book = tmp_path / "book.txt"
+    book.write_text("\n\n".join(f"Chapter {i}. It was a dark and stormy night." for i in range(20)), encoding="utf-8")
+    main(["prepare", "text", "--input", str(book), "--out", str(tmp_path / "book"), "--tokenizer", "gpt2"])
+    book_ids = np.fromfile(tmp_path / "book" / "train.bin", dtype=np.uint16)
+    assert (book_ids == enc.eot_token).sum() == 1 and book_ids[-1] == enc.eot_token
+    assert "night.\n\nChapter" in enc.decode(book_ids.tolist())
+
+    # train → sample on BPE data
+    run = tmp_path / "run"
+    common = ["eval_interval=5", "eval_iters=2", "batch_size=4", "block_size=32", "n_layer=1", "n_embd=16",
+              "n_head=2", "sample_tokens=10", "device='cpu'"]
+    main(["train", "text_char_mac", f"data_dir={out}", f"out_dir={run}", "max_iters=5", "lr_decay_iters=5", *common])
+    capsys.readouterr()
+    main(["sample", str(run), "--start", "The quick", "-n", "1", "--tokens", "8"])
+    assert capsys.readouterr().out.startswith("The quick")
+
+    # task pairs reuse the BPE vocabulary: prepare → fine-tune → complete
+    jsonl = tmp_path / "pairs.jsonl"
+    jsonl.write_text("\n".join(json.dumps({"input": d, "output": f"Fox {i}"}) for i, d in enumerate(docs)),
+                     encoding="utf-8")
+    main(["prepare", "pairs", "--jsonl", str(jsonl), "--meta", str(out / "meta.pkl"), "--out", str(out),
+          "--prompt", "\nTitle:", "--end", "\n"])
+    ft = tmp_path / "ft"
+    main(["train", "text_char_mac", f"data_dir={out}", f"out_dir={ft}", "task='pairs'", "init_from='finetune'",
+          f"init_ckpt='{run / 'ckpt.pt'}'", "max_iters=5", "lr_decay_iters=5", *common])
+    capsys.readouterr()
+    main(["complete", str(ft), "--text", docs[0], "--max-tokens", "5"])   # runs end to end on BPE tokens
+    with pytest.raises(SystemExit, match="character-level"):
+        main(["complete", str(ft), "--text", docs[0], "--form", "五言絕句"])
