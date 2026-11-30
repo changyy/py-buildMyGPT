@@ -586,3 +586,7 @@ def test_constrained_decoding_always_keeps_the_form():
         head, title, body = o.split("\n", 2)
         assert 1 <= len(head) <= constrained.MAX_HEADER and "<unk>" not in head
         assert 1 <= len(title) <= constrained.MAX_TITLE and re.fullmatch(f"{line5}\n{line5}", body), o
+    # start: part of the output is already written (here the title) — the form continues from there, no second title
+    for o in constrained.generate(model, x, 40, stoi, itos, "五言絕句", title=True, temperature=1.0, top_k=None,
+                                  start="春風\n"):
+        assert re.fullmatch(f"{line5}\n{line5}", o), o

@@ -7,8 +7,9 @@
   「意象：月、故鄉」, then the title and the poem — the plan line is free text (up to 40 characters, no `<unk>`) and
   the poem after it still keeps the exact form.
 - `complete --prefix TEXT` (`tasks.complete(..., prefix=)`): write the start of the output for the model and let it
-  continue — e.g. `--prefix 意象：` so a plan line always starts the right way, or `--prefix $'意象：狂風、風雨\n'` to
-  choose the imagery yourself and have the model write the poem from it.
+  continue — e.g. `--prefix $'嘲風\n'` to choose the title, `--prefix 意象：` so a plan line always starts the right
+  way, or `--header-lines 1 --prefix $'意象：狂風、風雨\n'` to choose the imagery yourself. With `--form` the prefix
+  counts as part of the output, and the form continues from where it ends.
 
 ## 1.20261130.1094422
 

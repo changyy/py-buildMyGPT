@@ -136,6 +136,60 @@ buildmygpt sample runs/mytext_mac --start "今天"
   give `complete` room with `--max-tokens`.
 - Custom formats: any script that writes `train.bin` / `val.bin` / `meta.pkl` (format in the workspace's `scripts/README.md`).
 
+## Example: modern Chinese → Tang poems
+
+A model pretrained on 全唐詩 continues poems, but it has never seen 白話文 (modern Chinese) as input. Two ways to
+turn 「好想家，窗外一直下雨，一個人點著燈睡不著」 into a 五言絕句:
+
+**1. No training — `compose --text`.** The text is understood like a search query: modern words are mapped to
+classical ones (想家 → 思歸 / 故園), imagery is picked, titles are found by BM25 over the corpus, then poems are
+composed under each title and ranked together.
+
+```bash
+buildmygpt compose runs/tang_char_mac --text "好想家，窗外一直下雨，一個人點著燈睡不著" --form 五言絕句 -n 40 --strict
+```
+
+**2. Distillation — teach the model the task.** Pair real poems with 白話 versions of them (back-translation: the
+real poem is the output, its modern rendering the input), then fine-tune on 白話 → poem. The 白話 can come from
+people, from an existing parallel corpus whose license allows training, or from a model whose license explicitly
+allows training other models on its outputs (e.g. an open-weight model). Many AI services forbid using their
+outputs to train other models — read the terms first, and don't build a dataset by distilling a specific AI service.
+One JSON line per poem; the output is the title and the poem:
+
+```json
+{"input": "古老的寺廟藏在柿子林裡，濃濃的樹蔭蓋住青灰色的屋瓦……", "output": "蒲中道中二首\n古剎棲杮林，綠陰覆蒼瓦。\n歲晏來品題，拾葉總堪寫。", "split": "train"}
+```
+
+```bash
+buildmygpt prepare pairs --jsonl vernacular.jsonl --meta data/tang/meta.pkl --out data/tang_vern \
+  --prompt $'\n詩：' --end $'\n\n'            # outputs span lines, so the end marker is a blank line
+buildmygpt train tang_title_mac data_dir=data/tang_vern out_dir=runs/tang_vern_mac early_stop_patience=4
+buildmygpt complete runs/tang_vern_mac --text "秋天的晚上，月亮很亮，想起遠方的媽媽" --max-tokens 80
+```
+
+Keep the val poems out of the pretraining corpus (split by poem id with the same hash as `prepare poetry`), or the
+score only measures memory.
+
+**Generate with control** (task model + `complete`):
+
+```bash
+# force the form while generating: always 5 characters, 「，」, 5 characters, 「。」 — the model still picks the words
+buildmygpt complete runs/tang_vern_mac --text "颱風天停班停課，窗外風雨好大" --form 五言絕句 --rep-penalty 1.3 \
+  --temperature 0.8 -n 5 --seed 1
+# write the start of the output yourself, the model continues from it — e.g. choose the title
+buildmygpt complete runs/tang_vern_mac --text "颱風天停班停課，窗外風雨好大" --form 五言絕句 --prefix $'嘲風\n'
+```
+
+If your outputs start with a plan line — e.g. 「意象：狂風、窗\n詩題\n詩」 — add `--header-lines 1` so `--form`
+lets that line through; to choose the plan yourself, pass it as the prefix too:
+`--header-lines 1 --prefix $'意象：狂風、窗、閉門\n'`. The prefix counts as part of the output, so `--form` continues
+from wherever it ends (after a title, the model writes only the poem).
+
+Measured on a 30M-parameter model fine-tuned on 1,704 distilled pairs, 30 modern inputs not like the training data
+× 20 samples: `--form` took well-formed poems from 68% to 100%. Distillation beat `compose --text` on unseen poems
+(character F1 against the real poem 0.240 vs 0.086; a random Tang poem scores 0.039). Modern ideas with no
+classical counterpart (stock bonuses, smartphones) are still weak — a model this small needs far more pairs for them.
+
 ## Workspace layout (`buildmygpt init`)
 
 ```text

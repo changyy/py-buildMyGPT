@@ -103,7 +103,7 @@ def complete_cli(run_dir, text, data_dir=None, temperature=0.0, num=1, max_token
         x = torch.tensor([ids] * num, dtype=torch.long, device=device)
         outs = constrained.generate(model, x, max_tokens, meta["stoi"], meta["itos"], form, title=True,
                                     temperature=temperature, top_k=50 if temperature else None, rep_penalty=rep_penalty,
-                                    header=header_lines)
+                                    header=header_lines, start=prefix)   # prefix 算輸出的一部分（例如已經寫好詩題）
         outs = [prefix + o for o in outs]
         for o in outs:
             print(o + ("\n" if num > 1 else ""))
