@@ -2,7 +2,6 @@
 
 ![PyPI](https://img.shields.io/pypi/v/buildmygpt.svg)
 [![PyPI Downloads](https://static.pepy.tech/badge/buildmygpt)](https://pepy.tech/projects/buildmygpt)
-[![Tests](https://github.com/changyy/py-buildMyGPT/actions/workflows/ci.yml/badge.svg)](https://github.com/changyy/py-buildMyGPT/actions/workflows/ci.yml)
 
 Build your own small GPT: swap in your data, pretrain, fine-tune it for a task and measure it — on a Mac for quick
 runs, on a Colab GPU (L4 / A100) for real ones, all from the terminal. The model and training loop follow
