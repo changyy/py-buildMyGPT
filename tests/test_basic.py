@@ -549,6 +549,9 @@ def test_pairs_multiline_output_end_marker(tmp_path):
     model = Scripted(GPTConfig(block_size=64, vocab_size=meta["vocab_size"], n_layer=1, n_head=1, n_embd=8))
     out = complete(model, encode, decode, "好想家，下雨的晚上", "\n詩：", "\n\n", max_new_tokens=60)
     assert out == poem                                             # both lines, cut at "\n\n"
+    # prefix: the start of the output is written for the model; it continues from there and the prefix is kept
+    assert complete(model, encode, decode, "好想家，下雨的晚上", "\n詩：", "\n\n", max_new_tokens=60,
+                    prefix="思歸\n") == poem
     y = model.generate(torch.tensor([prompt_ids]), 60, temperature=0, stop_seq=encode("\n\n"))
     assert y.size(1) == len(prompt_ids) + len(poem) + 2            # stopped right after the marker, not at 60
 
@@ -576,3 +579,10 @@ def test_constrained_decoding_always_keeps_the_form():
             assert not re.search(r"(.)\1\1", body) and not re.search(r"(.)\1", title)
     body = constrained.generate(model, x, 40, stoi, itos, "五言絕句", title=False, temperature=0)[0]
     assert re.fullmatch(r"[^，。？！\n]{5}，[^，。？！\n]{5}[。？！]\n[^，。？！\n]{5}，[^，。？！\n]{5}[。？！]", body)
+    # header=1：詩題前先有一行不限內容的說明（例如「意象：月、故鄉」），之後格式照樣保證
+    line5 = r"[^，。？！\n]{5}，[^，。？！\n]{5}[。？！]"
+    for o in constrained.generate(model, x, 40, stoi, itos, "五言絕句", title=True, temperature=1.0, top_k=None,
+                                  header=1):
+        head, title, body = o.split("\n", 2)
+        assert 1 <= len(head) <= constrained.MAX_HEADER and "<unk>" not in head
+        assert 1 <= len(title) <= constrained.MAX_TITLE and re.fullmatch(f"{line5}\n{line5}", body), o

@@ -169,7 +169,7 @@ mineGPT/
 | `sample <run> [--seed N]` | generate text from a checkpoint; the same seed gives the same text (default 42) |
 | `compose <run> --title T [--imagery a,b] [--form 五言絕句] [-n 20]` | poems from a title, ranked by form / imagery / originality / fluency |
 | `compose <run> --text "白話文" [--form 五言絕句] [-n 40] [--strict]` | modern Chinese → poems: expand words to classical ones, pick imagery, find titles by BM25, compose under each, rank together |
-| `complete <run> --text T` | task model: input → output (e.g. poem → title); `--temperature 0.8 -n 5 --seed N` to sample; `--form 五言絕句 [--rep-penalty 1.3]` forces a poem's form while generating |
+| `complete <run> --text T` | task model: input → output (e.g. poem → title); `--temperature 0.8 -n 5 --seed N` to sample; `--form 五言絕句 [--rep-penalty 1.3] [--header-lines 1]` forces a poem's form while generating (header lines = a free plan line before the title); `--prefix T` writes the start of the output for the model |
 | `evaluate <run> [-n 300]` | task model on val pairs vs TF-IDF keywords and the most common title |
 | `export <run> [--pack\|--zip]` | fp16 weights + vocabulary + log in one folder; `--pack` `.tar.xz` / `--zip` with a sha256 manifest |
 | `import <archive>` | unpack an exported model into `models/<name>/` and verify every sha256 |

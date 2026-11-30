@@ -175,7 +175,7 @@ def cmd_complete(a):
     if not text:
         sys.exit("usage: buildmygpt complete <run_dir> --text TEXT | --file PATH")
     complete_cli(a.run_dir, text, data_dir=a.data_dir, temperature=a.temperature, num=a.num, max_tokens=a.max_tokens,
-                 form=a.form, rep_penalty=a.rep_penalty, seed=a.seed)
+                 form=a.form, rep_penalty=a.rep_penalty, seed=a.seed, header_lines=a.header_lines, prefix=a.prefix)
 
 
 def cmd_evaluate(a):
@@ -359,6 +359,10 @@ def build_parser():
     s.add_argument("--form", help="the output is a poem (title line + body): force 五言絕句 / 七言絕句 / 五言律詩 / 七言律詩 while generating")
     s.add_argument("--rep-penalty", type=float, default=1.0, help="with --form: >1 discourages characters already used in the poem, e.g. 1.3")
     s.add_argument("--seed", type=int, help="random seed for --temperature > 0; the same seed gives the same output")
+    s.add_argument("--header-lines", type=int, default=0,
+                   help="with --form: the model writes N free lines before the title (e.g. a plan line 意象：月、故鄉)")
+    s.add_argument("--prefix", default="",
+                   help="write the start of the output for the model, which continues from it (e.g. $'意象：狂風、風雨\\n')")
     s.add_argument("--data-dir")
     s.set_defaults(fn=cmd_complete)
 

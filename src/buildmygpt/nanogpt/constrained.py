@@ -4,6 +4,7 @@
 - 詩題（可選）：只能是漢字，至少 1 字、最多 MAX_TITLE 字，然後換行
 - 內文：五言 / 七言、絕句 / 律詩的位置固定 —— 第 5（或 7）個字之後一定是「，」，句尾一定是「。？！」，
   每聯之間換行；其他位置只能是漢字（不能是標點、換行、<unk>）
+- 開頭的說明行（可選，header=N）：詩題之前先寫 N 行不限內容的文字，例如「意象：月、故鄉」，每行最多 MAX_HEADER 個字
 另外有重複懲罰（rep_penalty > 1：內文已經出現過的字，分數往下壓）與「同一個字不能連續三次」。
 
 模型本來就學過格式，限制只是把偶爾的出錯（六個字一句、「隆隆隆」）擋掉；寫得好不好還是模型決定。
@@ -13,6 +14,7 @@ import re
 from .compose import FORMS
 
 MAX_TITLE = 12
+MAX_HEADER = 40
 END_CHARS = "。？！"
 RE_HAN = re.compile(r"^[㐀-鿿豈-﫿]$")
 
@@ -25,8 +27,23 @@ def body_pattern(form):
     return "\n".join([line] * (count // 2))
 
 
-def slot(text, pattern, title):
-    """text = 目前已生成的部分 → ("han" | "han_or_nl" | "chars" | "done", chars)。"""
+def split_header(text, header):
+    """去掉開頭 header 行 → (說明行還沒寫完時的目前這一行, None) 或 (None, 其餘文字)。"""
+    if header <= 0:
+        return None, text
+    parts = text.split("\n", header)
+    if len(parts) <= header:
+        return parts[-1], None
+    return None, parts[header]
+
+
+def slot(text, pattern, title, header=0):
+    """text = 目前已生成的部分 → ("any" | "any_or_nl" | "han" | "han_or_nl" | "chars" | "done", chars)。"""
+    line, text = split_header(text, header)
+    if text is None:
+        if not line:
+            return "any", None
+        return ("chars", "\n") if len(line) >= MAX_HEADER else ("any_or_nl", None)
     if title:
         if "\n" not in text:
             if not text:
@@ -43,8 +60,8 @@ def slot(text, pattern, title):
 
 
 def generate(model, idx, max_new_tokens, stoi, itos, form, title=True, temperature=0.8, top_k=50,
-             rep_penalty=1.0, start=""):
-    """idx: (B, T) 的開頭（輸入 + prompt）。回傳每一筆生成的文字（詩題\\n內文，或只有內文）。"""
+             rep_penalty=1.0, start="", header=0):
+    """idx: (B, T) 的開頭（輸入 + prompt）。回傳每一筆生成的文字（[說明行\\n]詩題\\n內文，或只有內文）。"""
     import torch
 
     pattern = body_pattern(form)
@@ -58,10 +75,11 @@ def generate(model, idx, max_new_tokens, stoi, itos, form, title=True, temperatu
     han = han.to(device)
     nl = stoi.get("\n")
     texts = [start] * idx.size(0)
-    budget = max(max_new_tokens, len(pattern) + (MAX_TITLE + 1 if title else 0))
+    budget = max(max_new_tokens, len(pattern) + (MAX_TITLE + 1 if title else 0) + header * (MAX_HEADER + 1))
+    unk = stoi.get("<unk>")
     with torch.no_grad():
         for _ in range(budget):
-            kinds = [slot(t, pattern, title) for t in texts]
+            kinds = [slot(t, pattern, title, header) for t in texts]
             if all(k == "done" for k, _ in kinds):
                 break
             cond = idx if idx.size(1) <= model.config.block_size else idx[:, -model.config.block_size:]
@@ -73,18 +91,25 @@ def generate(model, idx, max_new_tokens, stoi, itos, form, title=True, temperatu
                     if nl is not None:
                         mask[b, nl] = True        # 寫完了：只填換行，等其他筆寫完
                     continue
-                if kind in ("han", "han_or_nl"):
+                rest = split_header(texts[b], header)[1]
+                if kind in ("any", "any_or_nl"):
+                    mask[b] = True
+                    if unk is not None:
+                        mask[b, unk] = False
+                    if kind == "any" and nl is not None:
+                        mask[b, nl] = False
+                elif kind in ("han", "han_or_nl"):
                     mask[b] = han
                     if kind == "han_or_nl" and nl is not None:
                         mask[b, nl] = True
-                    if title and "\n" not in texts[b] and texts[b] and texts[b][-1] in stoi:
+                    if title and "\n" not in rest and rest and rest[-1] in stoi:
                         mask[b, stoi[texts[b][-1]]] = False   # 詩題裡不重複同一個字（臺隍隍廟）
                 else:
                     for ch in chars:
                         if ch in stoi:
                             mask[b, stoi[ch]] = True
                 if kind == "han":
-                    body = texts[b].split("\n", 1)[1] if title and "\n" in texts[b] else texts[b]
+                    body = rest.split("\n", 1)[1] if title and "\n" in rest else rest
                     if len(body) >= 2 and body[-1] == body[-2] and body[-1] in stoi:
                         mask[b, stoi[body[-1]]] = False   # 不能連續三個同樣的字
                     if rep_penalty != 1.0:

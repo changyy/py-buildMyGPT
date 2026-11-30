@@ -29,17 +29,19 @@ def pairs_batch(toks, idx, rows, T):
     return x, y
 
 
-def complete(model, encode, decode, text, prompt, end, max_new_tokens=48, temperature=0.0, top_k=None, device="cpu"):
-    """給一段輸入，接上 prompt，生成到 end 為止。temperature=0 為 greedy（每次取機率最高的字）。"""
+def complete(model, encode, decode, text, prompt, end, max_new_tokens=48, temperature=0.0, top_k=None, device="cpu",
+             prefix=""):
+    """給一段輸入，接上 prompt，生成到 end 為止。temperature=0 為 greedy（每次取機率最高的字）。
+    prefix：輸出的開頭先替模型寫好（例如「意象：」），模型從那裡接著寫；回傳的輸出包含 prefix。"""
     import torch
 
     T = model.config.block_size
     p_ids, end_ids = encode(prompt), encode(end)
     room = max(T - len(p_ids) - 8, 1)                            # 預留一點空間給輸出開頭
-    ids = encode(text)[:room] + p_ids
+    ids = encode(text)[:max(room - len(prefix), 1)] + p_ids + (encode(prefix) if prefix else [])
     x = torch.tensor(ids, dtype=torch.long, device=device)[None, ...]
     stop = end_ids[0] if len(end_ids) == 1 else None
     seq = end_ids if len(end_ids) > 1 else None                  # 多字元結尾（例如輸出本身有換行時用 "\n\n"）
     y = model.generate(x, max_new_tokens, temperature=temperature, top_k=top_k, stop_token=stop, stop_seq=seq)
-    out = decode(y[0, len(ids):].tolist())
+    out = prefix + decode(y[0, len(ids):].tolist())
     return out.split(end)[0] if end else out

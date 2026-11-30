@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.20261130.1133232
+
+- Constrained decoding can start with free "header" lines before the title: `complete --form 五言絕句 --header-lines 1`
+  (`constrained.generate(..., header=1)`). For task models trained to write a plan line first — e.g.
+  「意象：月、故鄉」, then the title and the poem — the plan line is free text (up to 40 characters, no `<unk>`) and
+  the poem after it still keeps the exact form.
+- `complete --prefix TEXT` (`tasks.complete(..., prefix=)`): write the start of the output for the model and let it
+  continue — e.g. `--prefix 意象：` so a plan line always starts the right way, or `--prefix $'意象：狂風、風雨\n'` to
+  choose the imagery yourself and have the model write the poem from it.
+
 ## 1.20261130.1094422
 
 - Constrained decoding for poems: `complete --form 五言絕句` (and 七言絕句 / 五言律詩 / 七言律詩) and `compose --strict`

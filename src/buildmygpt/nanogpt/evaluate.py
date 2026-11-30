@@ -86,7 +86,7 @@ def load_task_model(run_dir, data_dir=None, device=None):
 
 
 def complete_cli(run_dir, text, data_dir=None, temperature=0.0, num=1, max_tokens=48, form=None, rep_penalty=1.0,
-                 seed=None):
+                 seed=None, header_lines=0, prefix=""):
     import torch
 
     from .tasks import complete
@@ -94,13 +94,17 @@ def complete_cli(run_dir, text, data_dir=None, temperature=0.0, num=1, max_token
     model, meta, encode, decode, _, device = load_task_model(run_dir, data_dir)
     if seed is not None:
         torch.manual_seed(seed)
-    if form:  # 輸出是「詩題\n內文」：生成時就限制格式，一次產生 num 首
+    if form:  # 輸出是「[說明行\n]詩題\n內文」：生成時就限制格式，一次產生 num 首
         from . import constrained
         p_ids = encode(meta["pairs"]["prompt"])
-        ids = encode(text)[: max(model.config.block_size - len(p_ids) - 40, 1)] + p_ids
+        room = 40 + header_lines * (constrained.MAX_HEADER + 1)
+        pre = encode(prefix) if prefix else []
+        ids = encode(text)[: max(model.config.block_size - len(p_ids) - len(pre) - room, 1)] + p_ids + pre
         x = torch.tensor([ids] * num, dtype=torch.long, device=device)
         outs = constrained.generate(model, x, max_tokens, meta["stoi"], meta["itos"], form, title=True,
-                                    temperature=temperature, top_k=50 if temperature else None, rep_penalty=rep_penalty)
+                                    temperature=temperature, top_k=50 if temperature else None, rep_penalty=rep_penalty,
+                                    header=header_lines)
+        outs = [prefix + o for o in outs]
         for o in outs:
             print(o + ("\n" if num > 1 else ""))
         return outs
@@ -109,7 +113,7 @@ def complete_cli(run_dir, text, data_dir=None, temperature=0.0, num=1, max_token
         with torch.no_grad():
             outs.append(complete(model, encode, decode, text, meta["pairs"]["prompt"], meta["pairs"]["end"],
                                  max_new_tokens=max_tokens, temperature=temperature,
-                                 top_k=50 if temperature else None, device=device))
+                                 top_k=50 if temperature else None, device=device, prefix=prefix))
         print(outs[-1])
     return outs
 
