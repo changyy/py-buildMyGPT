@@ -131,7 +131,9 @@ buildmygpt sample runs/mytext_mac --start "今天"
 - **Task** (input → output, e.g. article → title): write `{"input": ..., "output": ...}` lines to a JSONL file,
   `buildmygpt prepare pairs` it with your corpus's `meta.pkl` (the default prompt's characters are already in a
   `prepare text` vocabulary; add others with `--extra-chars`), fine-tune with `task="pairs"` + `init_from="finetune"`,
-  and check it with `buildmygpt evaluate`. Keep val examples out of the pretraining corpus.
+  and check it with `buildmygpt evaluate`. Keep val examples out of the pretraining corpus. When an output spans
+  several lines (a poem, a paragraph), add `--end $'\n\n'` so the newline inside it is not mistaken for the end, and
+  give `complete` room with `--max-tokens`.
 - Custom formats: any script that writes `train.bin` / `val.bin` / `meta.pkl` (format in the workspace's `scripts/README.md`).
 
 ## Workspace layout (`buildmygpt init`)
@@ -161,7 +163,7 @@ mineGPT/
 | `prepare text --input F\|DIR --out D` | your .txt / .md files → char-level `train.bin` / `val.bin` / `meta.pkl`, split by document; `--min-freq`, `--raw`, `--extra-chars`, `--expect` |
 | `prepare shakespeare` | download tiny shakespeare → `train.bin` / `val.bin` / `meta.pkl` |
 | `prepare poetry [--collection tang\|song] [--author 蘇軾]` | chinese-poetry (pinned commit) → LM corpus + content → title pairs; `--no-cache`, `--expect` |
-| `prepare pairs --jsonl F --meta M --out D` | your `{"input","output"}` JSONL → pairs reusing an existing vocabulary |
+| `prepare pairs --jsonl F --meta M --out D` | your `{"input","output"}` JSONL → pairs reusing an existing vocabulary; `--prompt`, `--end` (`$'\n\n'` for multi-line outputs) |
 | `tokenizers <corpus.txt>` | char unigram/bigram vs GPT-2 / cl100k / o200k BPE |
 | `train <config> [k=v ...]` | train; `--help-keys` lists keys and builtin configs; ablations `use_pos_emb=False`, `causal=False`; fine-tune `task=pairs init_from=finetune init_ckpt=...`; `early_stop_patience` |
 | `sample <run> [--seed N]` | generate text from a checkpoint; the same seed gives the same text (default 42) |

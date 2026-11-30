@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.20261130.1085801
+
+- Multi-line task outputs: `prepare pairs --end` sets the end-of-output marker (default newline). Use `$'\n\n'` when
+  outputs contain newlines — e.g. 白話 → a poem with its title. `prepare pairs` now refuses outputs that contain the
+  end marker instead of building a dataset that stops early.
+- `complete --max-tokens N` (default 48) for longer outputs; generation stops as soon as a multi-character end marker
+  appears (`GPT.generate(stop_seq=...)`), not only single-token ones.
+- Checked with a 白話 → 詩 model distilled on 1,704 pairs: the CLI rebuild (`prepare pairs --prompt $'\n詩：' --end
+  $'\n\n'`) is byte-identical to the experiment's data, and `complete` returns the title and both lines of the poem.
+
 ## 1.20261130.1071549
 
 - `compose --text "白話文"` (or `--text-file`): a modern-Chinese passage → poems, with no extra training. The passage is

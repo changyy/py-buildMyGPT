@@ -42,7 +42,8 @@ Then `buildmygpt tokenizers my_corpus.txt` to compare tokenizers, and
    {"input": "article body …", "output": "its title", "split": "train"}
    ```
 3. `buildmygpt prepare pairs --jsonl my_pairs.jsonl --meta data/my_corpus/meta.pkl --out data/my_corpus --prompt $'\n標題：'`
-   (the prompt's characters must exist in the corpus vocabulary)
+   (the prompt's characters must exist in the corpus vocabulary; if an output spans lines, e.g. a poem, add
+   `--end $'\n\n'` and use `complete --max-tokens 80`)
 4. Fine-tune and evaluate:
    ```bash
    buildmygpt train configs/tang_title_mac.py data_dir=data/my_corpus out_dir=runs/my_title \

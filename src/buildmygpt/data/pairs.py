@@ -82,6 +82,8 @@ def prepare_from_jsonl(path, out, meta_path, prompt=DEFAULT_PROMPT, end=DEFAULT_
             inp, outp = r["input"].strip(), r["output"].strip()
             if not inp or not outp:
                 continue
+            if end in outp:
+                raise ValueError(f"an output contains the end marker {end!r} — pick another --end (e.g. $'\\n\\n' for multi-line outputs)")
             split = r.get("split") or hash_split(inp + "\x00" + outp, val_percent)
             unk += sum(c not in meta["stoi"] for c in outp)
             examples.append((split, inp, outp))

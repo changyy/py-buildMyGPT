@@ -139,10 +139,11 @@ def cmd_prepare(a):
         prepare(a.input, a.out, val_percent=a.val_percent, min_freq=a.min_freq, raw=a.raw,
                 extra_chars=a.extra_chars, expect=a.expect)
     else:
-        from .data.pairs import DEFAULT_PROMPT, prepare_from_jsonl
+        from .data.pairs import DEFAULT_END, DEFAULT_PROMPT, prepare_from_jsonl
         if not (a.jsonl and a.meta and a.out):
             sys.exit("usage: buildmygpt prepare pairs --jsonl pairs.jsonl --meta data/<corpus>/meta.pkl --out data/<name>")
-        prepare_from_jsonl(a.jsonl, a.out, a.meta, prompt=a.prompt or DEFAULT_PROMPT, val_percent=a.val_percent)
+        prepare_from_jsonl(a.jsonl, a.out, a.meta, prompt=a.prompt or DEFAULT_PROMPT, end=a.end or DEFAULT_END,
+                           val_percent=a.val_percent)
 
 
 def cmd_tokenizers(a):
@@ -173,7 +174,7 @@ def cmd_complete(a):
     text = Path(a.file).read_text(encoding="utf-8") if a.file else a.text
     if not text:
         sys.exit("usage: buildmygpt complete <run_dir> --text TEXT | --file PATH")
-    complete_cli(a.run_dir, text, data_dir=a.data_dir, temperature=a.temperature, num=a.num)
+    complete_cli(a.run_dir, text, data_dir=a.data_dir, temperature=a.temperature, num=a.num, max_tokens=a.max_tokens)
 
 
 def cmd_evaluate(a):
@@ -319,6 +320,7 @@ def build_parser():
     s.add_argument("--jsonl", help='pairs: one {"input": ..., "output": ..., "split": optional} per line')
     s.add_argument("--meta", help="pairs: meta.pkl whose vocabulary to reuse (the pretraining corpus)")
     s.add_argument("--prompt", help="pairs: text between input and output (default: newline + 標題：)")
+    s.add_argument("--end", help="pairs: marks the end of an output (default: newline); use $'\\n\\n' when outputs span lines, e.g. a poem")
     s.set_defaults(fn=cmd_prepare)
 
     s = sp.add_parser("tokenizers", help="compare char N-gram vs BPE tokenizers on a corpus")
@@ -350,6 +352,7 @@ def build_parser():
     s.add_argument("--file")
     s.add_argument("--temperature", type=float, default=0.0, help="0 = greedy")
     s.add_argument("-n", "--num", type=int, default=1)
+    s.add_argument("--max-tokens", type=int, default=48, help="longest output; generation stops earlier at the task's end marker")
     s.add_argument("--data-dir")
     s.set_defaults(fn=cmd_complete)
 

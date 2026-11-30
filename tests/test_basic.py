@@ -510,3 +510,44 @@ def test_compose_from_text_tiny(tmp_path, monkeypatch, capsys):
     main(["compose", "runs/p", "--text", "想家，下雨的晚上", "--form", "五言絕句", "-n", "4", "--device", "cpu"])
     out = capsys.readouterr().out
     assert "query understanding" in out and "imagery" in out and "candidates, ranked" in out
+
+
+def test_pairs_multiline_output_end_marker(tmp_path):
+    import pytest
+    import torch
+    from buildmygpt.nanogpt.model import GPT, GPTConfig
+    from buildmygpt.nanogpt.tasks import complete
+
+    poem = "思歸\n孤燈照夜雨，故園何處歸。"
+    data = tmp_path / "data"
+    make_char_dataset(data, ("好想家，下雨的晚上\n詩：" + poem + "\n\n") * 20)
+    jsonl = tmp_path / "pairs.jsonl"
+    jsonl.write_text("\n".join(json.dumps({"input": f"好想家，下雨的晚上{i}", "output": poem}, ensure_ascii=False)
+                               for i in range(40)), encoding="utf-8")
+    with pytest.raises(ValueError, match="end marker"):           # default end "\n" is inside the output
+        main(["prepare", "pairs", "--jsonl", str(jsonl), "--meta", str(data / "meta.pkl"), "--out", str(data),
+              "--prompt", "\n詩："])
+    main(["prepare", "pairs", "--jsonl", str(jsonl), "--meta", str(data / "meta.pkl"), "--out", str(data),
+          "--prompt", "\n詩：", "--end", "\n\n"])
+    meta = pickle.load(open(data / "meta.pkl", "rb"))
+    assert meta["pairs"]["end"] == "\n\n"
+
+    # a scripted model that always writes the poem, then "\n\n", then keeps going: complete must stop at "\n\n"
+    stoi, itos = meta["stoi"], meta["itos"]
+    encode = lambda t: [stoi[c] for c in t]                       # noqa: E731
+    decode = lambda ids: "".join(itos[i] for i in ids)            # noqa: E731
+    prompt_ids = encode("好想家，下雨的晚上\n詩：")
+    script = encode(poem + "\n\n" + poem)
+
+    class Scripted(GPT):
+        def forward(self, idx, targets=None):
+            k = min(idx.size(1) - len(prompt_ids), len(script) - 1)
+            logits = torch.zeros(idx.size(0), idx.size(1), self.config.vocab_size)
+            logits[:, -1, script[k]] = 10.0
+            return logits, None
+
+    model = Scripted(GPTConfig(block_size=64, vocab_size=meta["vocab_size"], n_layer=1, n_head=1, n_embd=8))
+    out = complete(model, encode, decode, "好想家，下雨的晚上", "\n詩：", "\n\n", max_new_tokens=60)
+    assert out == poem                                             # both lines, cut at "\n\n"
+    y = model.generate(torch.tensor([prompt_ids]), 60, temperature=0, stop_seq=encode("\n\n"))
+    assert y.size(1) == len(prompt_ids) + len(poem) + 2            # stopped right after the marker, not at 60

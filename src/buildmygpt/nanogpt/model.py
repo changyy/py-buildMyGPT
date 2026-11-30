@@ -178,9 +178,11 @@ class GPT(nn.Module):
         return (flops_per_iter / dt) / peak_flops
 
     @torch.no_grad()
-    def generate(self, idx, max_new_tokens, temperature=1.0, top_k=None, stop_token=None):
+    def generate(self, idx, max_new_tokens, temperature=1.0, top_k=None, stop_token=None, stop_seq=None):
         """一次生成一個 token：只用最後一個位置的輸出打分數，接到序列後面再重來。
-        temperature=0 為 greedy（取分數最高的）；stop_token 生成到它就停（batch 全部都生成到才停）。"""
+        temperature=0 為 greedy（取分數最高的）；stop_token 生成到它就停（batch 全部都生成到才停）；
+        stop_seq 是多個 token 的結尾（例如 "\n\n"），新生成的部分出現它就停（batch 只有一筆時）。"""
+        start = idx.size(1)
         for _ in range(max_new_tokens):
             idx_cond = idx if idx.size(1) <= self.config.block_size else idx[:, -self.config.block_size:]
             logits, _ = self(idx_cond)
@@ -195,6 +197,9 @@ class GPT(nn.Module):
                 nxt = torch.multinomial(F.softmax(logits, dim=-1), num_samples=1)
             idx = torch.cat((idx, nxt), dim=1)
             if stop_token is not None and bool((nxt == stop_token).all()):
+                break
+            if stop_seq and idx.size(0) == 1 and idx.size(1) - start >= len(stop_seq) \
+                    and idx[0, -len(stop_seq):].tolist() == list(stop_seq):
                 break
         return idx
 

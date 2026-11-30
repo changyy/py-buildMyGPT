@@ -39,6 +39,7 @@ def complete(model, encode, decode, text, prompt, end, max_new_tokens=48, temper
     ids = encode(text)[:room] + p_ids
     x = torch.tensor(ids, dtype=torch.long, device=device)[None, ...]
     stop = end_ids[0] if len(end_ids) == 1 else None
-    y = model.generate(x, max_new_tokens, temperature=temperature, top_k=top_k, stop_token=stop)
+    seq = end_ids if len(end_ids) > 1 else None                  # 多字元結尾（例如輸出本身有換行時用 "\n\n"）
+    y = model.generate(x, max_new_tokens, temperature=temperature, top_k=top_k, stop_token=stop, stop_seq=seq)
     out = decode(y[0, len(ids):].tolist())
     return out.split(end)[0] if end else out

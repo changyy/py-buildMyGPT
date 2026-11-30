@@ -85,7 +85,7 @@ def load_task_model(run_dir, data_dir=None, device=None):
     return model, meta, encode, decode, data_dir, device
 
 
-def complete_cli(run_dir, text, data_dir=None, temperature=0.0, num=1):
+def complete_cli(run_dir, text, data_dir=None, temperature=0.0, num=1, max_tokens=48):
     import torch
 
     from .tasks import complete
@@ -95,7 +95,8 @@ def complete_cli(run_dir, text, data_dir=None, temperature=0.0, num=1):
     for _ in range(num):
         with torch.no_grad():
             outs.append(complete(model, encode, decode, text, meta["pairs"]["prompt"], meta["pairs"]["end"],
-                                 temperature=temperature, top_k=50 if temperature else None, device=device))
+                                 max_new_tokens=max_tokens, temperature=temperature,
+                                 top_k=50 if temperature else None, device=device))
         print(outs[-1])
     return outs
 
