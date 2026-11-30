@@ -5,6 +5,7 @@
 - 內文：五言 / 七言、絕句 / 律詩的位置固定 —— 第 5（或 7）個字之後一定是「，」，句尾一定是「。？！」，
   每聯之間換行；其他位置只能是漢字（不能是標點、換行、<unk>）
 - 開頭的說明行（可選，header=N）：詩題之前先寫 N 行不限內容的文字，例如「意象：月、故鄉」，每行最多 MAX_HEADER 個字
+- 自訂格式（pattern）：例如對聯的下聯 = 上聯的「形狀」：漢字的位置一樣、標點一樣（match_pattern(上聯)）
 另外有重複懲罰（rep_penalty > 1：內文已經出現過的字，分數往下壓）與「同一個字不能連續三次」。
 
 模型本來就學過格式，限制只是把偶爾的出錯（六個字一句、「隆隆隆」）擋掉；寫得好不好還是模型決定。
@@ -25,6 +26,11 @@ def body_pattern(form):
         raise SystemExit(f"constrained decoding needs a fixed form (五言絕句、七言絕句、五言律詩、七言律詩), got {form!r}")
     line = "?" * size + "，" + "?" * size + "。"
     return "\n".join([line] * (count // 2))
+
+
+def match_pattern(text):
+    """上聯 → 下聯的格式：每個漢字換成 ?，標點照抄（「春風送暖，」→「????，」）。"""
+    return "".join("?" if RE_HAN.match(c) else c for c in text.strip())
 
 
 def split_header(text, header):
@@ -60,11 +66,11 @@ def slot(text, pattern, title, header=0):
 
 
 def generate(model, idx, max_new_tokens, stoi, itos, form, title=True, temperature=0.8, top_k=50,
-             rep_penalty=1.0, start="", header=0):
+             rep_penalty=1.0, start="", header=0, pattern=None, avoid=""):
     """idx: (B, T) 的開頭（輸入 + prompt）。回傳每一筆生成的文字（[說明行\\n]詩題\\n內文，或只有內文）。"""
     import torch
 
-    pattern = body_pattern(form)
+    pattern = pattern or body_pattern(form)   # avoid：內文不能出現的字（例如下聯不重複上聯的字）
     V = model.config.vocab_size
     device = idx.device
     han = torch.zeros(V, dtype=torch.bool)
@@ -109,6 +115,9 @@ def generate(model, idx, max_new_tokens, stoi, itos, form, title=True, temperatu
                         if ch in stoi:
                             mask[b, stoi[ch]] = True
                 if kind == "han":
+                    for ch in avoid:
+                        if ch in stoi and han[stoi[ch]]:
+                            mask[b, stoi[ch]] = False
                     body = rest.split("\n", 1)[1] if title and "\n" in rest else rest
                     if len(body) >= 2 and body[-1] == body[-2] and body[-1] in stoi:
                         mask[b, stoi[body[-1]]] = False   # 不能連續三個同樣的字

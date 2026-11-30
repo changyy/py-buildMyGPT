@@ -649,3 +649,48 @@ def test_prepare_text_gpt2_bpe_train_sample_and_pairs(tmp_path, capsys):
     main(["complete", str(ft), "--text", docs[0], "--max-tokens", "5"])   # runs end to end on BPE tokens
     with pytest.raises(SystemExit, match="character-level"):
         main(["complete", str(ft), "--text", docs[0], "--form", "五言絕句"])
+
+
+def test_couplets_prepare_and_match_input_decoding(tmp_path, monkeypatch):
+    import re
+    import torch
+    from buildmygpt.data import couplets, poetry
+    from buildmygpt.nanogpt import constrained
+    from buildmygpt.nanogpt.model import GPT, GPTConfig
+
+    cache = tmp_path / "cache" / poetry.COMMIT[:7]
+    cache.mkdir(parents=True)
+    lu = ["國破山河在，城春草木深。", "感時花濺淚，恨別鳥驚心。", "烽火連三月，家書抵萬金。", "白頭搔更短，渾欲不勝簪。"]
+    rows = [{"author": "杜甫", "title": f"春望{i}", "paragraphs": lu, "id": f"d{i}"} for i in range(3)]    # same couplets
+    rows += [{"author": "王維", "title": f"山居{i}", "id": f"w{i}",
+              "paragraphs": ["空山新雨後，天氣晚來秋。", f"明月{c}間照，清泉{c}上流。", "竹喧歸浣女，蓮動下漁舟。",
+                             "隨意春芳歇，王孫自可留。"]}
+             for i, c in enumerate("一二三四五六七八九十甲乙丙丁戊己庚辛壬癸東南西北春夏秋冬天地")]
+    rows += [{"author": "x", "title": "絕句", "paragraphs": ["兩箇黃鸝鳴翠柳，一行白鷺上青天。"], "id": "j"},     # not 律詩
+             {"author": "x", "title": "缺", "paragraphs": ["□" + lu[0][1:], *lu[1:]], "id": "q"}]
+    (cache / "poet.tang.0.json").write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setitem(poetry.COLLECTIONS, "tang", ("全唐诗", "poet.tang", 1))
+    monkeypatch.setattr(poetry, "REFERENCE", {})
+    poetry.prepare(str(tmp_path / "tang"), cache_dir=str(tmp_path / "cache"))
+    stats = couplets.prepare(str(tmp_path / "couplet"), meta=str(tmp_path / "tang" / "meta.pkl"),
+                             cache_dir=str(tmp_path / "cache"))
+    # 杜甫 ×3 dedupes to 2 couplets; each 王維 poem: 頷聯 differs per poem, 頸聯 identical → 30 + 1; 絕句 and □ skipped
+    assert stats["couplets"] == 2 + 30 + 1 and stats["couplets_train"] + stats["couplets_val"] == 33
+    meta = pickle.load(open(tmp_path / "couplet" / "meta.pkl", "rb"))
+    assert meta["pairs"] == {"prompt": "\n下聯：", "end": "\n"}
+    rows_out = couplets.extract(poetry.load_poems("tang", cache_dir=str(tmp_path / "cache")))
+    assert ("d0", "感時花濺淚", "恨別鳥驚心") in rows_out
+    again = couplets.prepare(str(tmp_path / "couplet"), meta=str(tmp_path / "tang" / "meta.pkl"),
+                             cache_dir=str(tmp_path / "cache"), expect=str(tmp_path / "couplet" / "stats.json"))
+    assert again["fingerprint"] == stats["fingerprint"]
+
+    # --match-input decoding: same shape as the upper line, none of its characters, even from an untrained model
+    assert constrained.match_pattern("春風送暖，旭日臨門") == "????，????"
+    stoi, itos = meta["stoi"], meta["itos"]
+    torch.manual_seed(0)
+    model = GPT(GPTConfig(block_size=32, vocab_size=meta["vocab_size"], n_layer=1, n_head=1, n_embd=8))
+    up = "感時花濺淚"
+    x = torch.tensor([[stoi[c] for c in up + "\n下聯："]] * 6)
+    for o in constrained.generate(model, x, 5, stoi, itos, None, title=False, temperature=1.0, top_k=None,
+                                  pattern=constrained.match_pattern(up), avoid=up):
+        assert len(o) == 5 and re.fullmatch(r"[^\W\d_a-z]+", o) and not set(o) & set(up), o

@@ -27,7 +27,7 @@ buildmygpt compose runs/tang_char_mac --title 夜雨思歸 --form 五言絕句
 - 📝 **Any text in** — `prepare text` turns a folder of .txt / .md (or one file) into a training corpus, split by document and fingerprinted; character level (Chinese, Japanese, small corpora) or GPT-2 BPE tokens like nanoGPT (`--tokenizer gpt2`, for English and large corpora)
 - 🧪 **Learn by building** — micrograd, an annotated GPT, hand-written attention checked against PyTorch, ablation switches, tokenizer experiments
 - 📚 **Public, reproducible data** — 全唐詩 (Complete Tang Poems) at a pinned commit, with a sha256 fingerprint so everyone trains on byte-identical data
-- 🎯 **Task models** — pretrain, then fine-tune on any input → output pairs from a JSONL file (poem → title, modern Chinese → poem; multi-line outputs too), evaluated against simple baselines
+- 🎯 **Task models** — pretrain, then fine-tune on any input → output pairs from a JSONL file (poem → title, modern Chinese → poem, 上聯 → 下聯; multi-line outputs too), evaluated against simple baselines
 - ✍️ **Compose** — generate candidate poems from a title or from a piece of modern Chinese and rank them like search results (form, imagery, originality, fluency)
 - 🎛️ **Controlled generation** — force a poem's form while generating, discourage repeats, write the start of the output yourself (`--prefix`), reproducible sampling (`--seed`)
 - ☁️ **Cloud GPU from the terminal** — Google's official Colab CLI: preflight check, automatic retry when no GPU is free, early stopping, guaranteed shutdown, compute units recorded
@@ -199,6 +199,23 @@ Measured on a 30M-parameter model fine-tuned on 1,704 distilled pairs, 30 modern
 (character F1 against the real poem 0.240 vs 0.086; a random Tang poem scores 0.039). Modern ideas with no
 classical counterpart (stock bonuses, smartphones) are still weak — a model this small needs far more pairs for them.
 
+## Example: 對聯GPT (couplets)
+
+The middle two couplets of every 律詩 (regulated verse) are parallel by rule, so 全唐詩 holds 43,281 public-domain
+上聯 → 下聯 pairs:
+
+```bash
+buildmygpt prepare poetry && buildmygpt train tang_char_mac        # pretrain on 全唐詩 (skip if you have it)
+buildmygpt prepare couplets                                        # → data/tang_couplet (val = poems never pretrained on)
+buildmygpt train tang_couplet_mac                                  # fine-tune, ~1 minute on a MacBook
+buildmygpt complete runs/tang_couplet_mac --text 海闊憑魚躍 --match-input --temperature 0.8 -n 5
+```
+
+`--match-input` keeps the length and punctuation of the 上聯 and bans its characters. On the 2,248 val couplets the
+model beats a search baseline that returns the 下聯 of the most similar training 上聯 (character F1 against the real
+下聯 0.092 vs 0.065; random 0.011), and its lines are new: none copies a training 下聯. From the 30M model:
+海闊憑魚躍 → 天高問鴈行 / 河長任鳥行; 明月照高樓 → 涼風吹廣陌.
+
 ## Workspace layout (`buildmygpt init`)
 
 ```text
@@ -226,13 +243,14 @@ mineGPT/
 | `prepare text --input F\|DIR --out D` | your .txt / .md files → `train.bin` / `val.bin` / `meta.pkl`, split by document; char-level (`--min-freq`, `--extra-chars`) or `--tokenizer gpt2` BPE; `--raw`, `--expect` |
 | `prepare shakespeare` | download tiny shakespeare → `train.bin` / `val.bin` / `meta.pkl` |
 | `prepare poetry [--collection tang\|song] [--author 蘇軾]` | chinese-poetry (pinned commit) → LM corpus + content → title pairs; `--no-cache`, `--expect` |
+| `prepare couplets [--collection tang\|song]` | 對聯 pairs from regulated verse (律詩 couplets 2 and 3 are parallel by rule): 上聯 → 下聯, split like `prepare poetry`; needs `prepare poetry` first |
 | `prepare pairs --jsonl F --meta M --out D` | your `{"input","output"}` JSONL → pairs reusing an existing vocabulary; `--prompt`, `--end` (`$'\n\n'` for multi-line outputs) |
 | `tokenizers <corpus.txt>` | char unigram/bigram vs GPT-2 / cl100k / o200k BPE |
 | `train <config> [k=v ...]` | train; `--help-keys` lists keys and builtin configs; ablations `use_pos_emb=False`, `causal=False`; fine-tune `task=pairs init_from=finetune init_ckpt=...`; `early_stop_patience` |
 | `sample <run> [--seed N]` | generate text from a checkpoint; the same seed gives the same text (default 42) |
 | `compose <run> --title T [--imagery a,b] [--form 五言絕句] [-n 20]` | poems from a title, ranked by form / imagery / originality / fluency |
 | `compose <run> --text "白話文" [--form 五言絕句] [-n 40] [--strict]` | modern Chinese → poems: expand words to classical ones, pick imagery, find titles by BM25, compose under each, rank together |
-| `complete <run> --text T` | task model: input → output (e.g. poem → title); `--temperature 0.8 -n 5 --seed N` to sample; `--form 五言絕句 [--rep-penalty 1.3] [--header-lines 1]` forces a poem's form while generating (header lines = a free plan line before the title); `--prefix T` writes the start of the output for the model |
+| `complete <run> --text T` | task model: input → output (e.g. poem → title); `--temperature 0.8 -n 5 --seed N` to sample; `--form 五言絕句 [--rep-penalty 1.3] [--header-lines 1]` forces a poem's form while generating (header lines = a free plan line before the title); `--prefix T` writes the start of the output for the model; `--match-input` (couplets) keeps the input's length and punctuation and reuses none of its characters |
 | `evaluate <run> [-n 300]` | task model on val pairs vs TF-IDF keywords and the most common title |
 | `export <run> [--pack\|--zip]` | fp16 weights + vocabulary + log in one folder; `--pack` `.tar.xz` / `--zip` with a sha256 manifest |
 | `import <archive>` | unpack an exported model into `models/<name>/` and verify every sha256 |

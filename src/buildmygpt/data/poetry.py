@@ -27,6 +27,7 @@ COLLECTIONS = {
 }
 PROMPT = "\n題："
 END = "\n"
+COUPLET_PROMPT = "\n下聯："   # prepare couplets 用；詞典先保留這幾個字，小的子集（單一作者）也能接著做對聯
 MAX_TITLE_CHARS = 30
 # 預設參數（全唐詩、不篩作者、val 5%、min_freq 1）在 COMMIT 上的參考指紋：重建出來不一樣就代表資料或程式變了
 REFERENCE = {
@@ -123,7 +124,7 @@ def prepare(out=None, collection="tang", author=None, val_percent=5.0, min_freq=
 
     # 字元級詞典：只看 train（避免偷看 val），再補上 prompt 用到的字；罕見字併成 <unk>（id 0）
     cnt = collections.Counter(docs["train"])
-    chars = ["<unk>"] + sorted({c for c, n in cnt.items() if n >= min_freq} | set(PROMPT + END))
+    chars = ["<unk>"] + sorted({c for c, n in cnt.items() if n >= min_freq} | set(PROMPT + END + COUPLET_PROMPT))
     stoi = {c: i for i, c in enumerate(chars)}
     encode = lambda s: [stoi.get(c, 0) for c in s]  # noqa: E731
     np_dtype = np.uint16 if len(chars) < 65536 else np.uint32

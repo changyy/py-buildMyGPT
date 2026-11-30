@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.20261130.1210601
+
+- 對聯GPT: `prepare couplets` builds 上聯 → 下聯 pairs from regulated verse — couplets 2 and 3 of a 律詩 must be
+  parallel (對仗) by rule. 全唐詩: 43,281 couplets (41,033 train / 2,248 val), split by poem with the same hash as
+  `prepare poetry`, so val couplets come from poems the pretrained model never saw. Public-domain text via
+  chinese-poetry (MIT). Builtin config `tang_couplet_mac` fine-tunes `tang_char_mac` (about 1 minute on a MacBook).
+- `complete --match-input`: the output keeps the input's length and punctuation and reuses none of its characters
+  (98.8% of real couplets share no character between the lines); `constrained.generate(pattern=, avoid=)`.
+- `prepare poetry` always keeps 「下聯」 in the vocabulary (the full 全唐詩 vocabulary and fingerprint are unchanged).
+- Measured on the 2,248 val couplets (greedy): character F1 against the real 下聯 — random 0.011, BM25 retrieval of the
+  most similar train 上聯 0.065, `tang_couplet_mac` 0.088, with `--match-input` 0.092; well-formed 0.675 → 0.999.
+
 ## 1.20261130.1201243
 
 - `prepare text --tokenizer gpt2` (also `cl100k_base`, `o200k_base`): tiktoken BPE tokens as in nanoGPT, instead of

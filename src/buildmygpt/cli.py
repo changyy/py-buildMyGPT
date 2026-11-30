@@ -132,6 +132,9 @@ def cmd_prepare(a):
         from .data.poetry import prepare
         prepare(a.out, collection=a.collection, author=a.author, val_percent=a.val_percent, min_freq=a.min_freq,
                 expect=a.expect, keep_cache=not a.no_cache)
+    elif a.source == "couplets":
+        from .data.couplets import prepare
+        prepare(a.out, collection=a.collection, meta=a.meta, val_percent=a.val_percent, expect=a.expect)
     elif a.source == "text":
         from .data.text import prepare
         if not (a.input and a.out):
@@ -175,7 +178,8 @@ def cmd_complete(a):
     if not text:
         sys.exit("usage: buildmygpt complete <run_dir> --text TEXT | --file PATH")
     complete_cli(a.run_dir, text, data_dir=a.data_dir, temperature=a.temperature, num=a.num, max_tokens=a.max_tokens,
-                 form=a.form, rep_penalty=a.rep_penalty, seed=a.seed, header_lines=a.header_lines, prefix=a.prefix)
+                 form=a.form, rep_penalty=a.rep_penalty, seed=a.seed, header_lines=a.header_lines, prefix=a.prefix,
+                 match_input=a.match_input)
 
 
 def cmd_evaluate(a):
@@ -308,8 +312,8 @@ def build_parser():
     s.add_argument("--data-dir")
     s.set_defaults(fn=cmd_attention)
 
-    s = sp.add_parser("prepare", help="prepare data: text (your files) | shakespeare | poetry (全唐詩/宋詩 + title pairs) | pairs (your JSONL)")
-    s.add_argument("source", choices=["text", "shakespeare", "poetry", "pairs"])
+    s = sp.add_parser("prepare", help="prepare data: text (your files) | shakespeare | poetry (全唐詩/宋詩 + title pairs) | pairs (your JSONL) | couplets (律詩對仗 → 上聯→下聯 pairs)")
+    s.add_argument("source", choices=["text", "shakespeare", "poetry", "pairs", "couplets"])
     s.add_argument("--out")
     s.add_argument("--collection", default="tang", choices=["tang", "song"], help="poetry: 全唐詩 or 宋詩")
     s.add_argument("--author", help="poetry: keep one author only, e.g. 蘇軾")
@@ -324,7 +328,7 @@ def build_parser():
                    help="text: char (default; Chinese / Japanese / small corpora) or a tiktoken BPE — gpt2 (50,257 tokens) "
                         "suits English and large corpora, like nanoGPT's openwebtext")
     s.add_argument("--jsonl", help='pairs: one {"input": ..., "output": ..., "split": optional} per line')
-    s.add_argument("--meta", help="pairs: meta.pkl whose vocabulary to reuse (the pretraining corpus)")
+    s.add_argument("--meta", help="pairs / couplets: meta.pkl whose vocabulary to reuse (the pretraining corpus; couplets default data/<collection>/meta.pkl)")
     s.add_argument("--prompt", help="pairs: text between input and output (default: newline + 標題：)")
     s.add_argument("--end", help="pairs: marks the end of an output (default: newline); use $'\\n\\n' when outputs span lines, e.g. a poem")
     s.set_defaults(fn=cmd_prepare)
@@ -364,6 +368,8 @@ def build_parser():
     s.add_argument("--seed", type=int, help="random seed for --temperature > 0; the same seed gives the same output")
     s.add_argument("--header-lines", type=int, default=0,
                    help="with --form: the model writes N free lines before the title (e.g. a plan line 意象：月、故鄉)")
+    s.add_argument("--match-input", action="store_true",
+                   help="couplets: the output has the same length and punctuation as the input and reuses none of its characters")
     s.add_argument("--prefix", default="",
                    help="write the start of the output for the model, which continues from it (e.g. $'意象：狂風、風雨\\n')")
     s.add_argument("--data-dir")

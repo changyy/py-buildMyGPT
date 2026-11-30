@@ -86,7 +86,7 @@ def load_task_model(run_dir, data_dir=None, device=None):
 
 
 def complete_cli(run_dir, text, data_dir=None, temperature=0.0, num=1, max_tokens=48, form=None, rep_penalty=1.0,
-                 seed=None, header_lines=0, prefix=""):
+                 seed=None, header_lines=0, prefix="", match_input=False):
     import torch
 
     from .tasks import complete
@@ -94,6 +94,20 @@ def complete_cli(run_dir, text, data_dir=None, temperature=0.0, num=1, max_token
     model, meta, encode, decode, _, device = load_task_model(run_dir, data_dir)
     if seed is not None:
         torch.manual_seed(seed)
+    if match_input:  # 對聯：下聯的字數、標點跟上聯一樣，而且不重複上聯的字
+        from . import constrained
+        if "stoi" not in meta:
+            raise SystemExit("--match-input needs a character-level vocabulary")
+        pattern = constrained.match_pattern(text)
+        ids = encode(text.strip())[: max(model.config.block_size - len(encode(meta["pairs"]["prompt"])) - len(pattern) - 2, 1)]
+        ids += encode(meta["pairs"]["prompt"])
+        x = torch.tensor([ids] * num, dtype=torch.long, device=device)
+        outs = constrained.generate(model, x, len(pattern), meta["stoi"], meta["itos"], None, title=False,
+                                    temperature=temperature, top_k=50 if temperature else None, rep_penalty=rep_penalty,
+                                    pattern=pattern, avoid="".join(sorted(set(text))))
+        for o in outs:
+            print(o)
+        return outs
     if form:  # 輸出是「[說明行\n]詩題\n內文」：生成時就限制格式，一次產生 num 首
         from . import constrained
         if "stoi" not in meta:
