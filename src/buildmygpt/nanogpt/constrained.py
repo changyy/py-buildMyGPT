@@ -6,6 +6,7 @@
   每聯之間換行；其他位置只能是漢字（不能是標點、換行、<unk>）
 - 開頭的說明行（可選，header=N）：詩題之前先寫 N 行不限內容的文字，例如「意象：月、故鄉」，每行最多 MAX_HEADER 個字
 - 自訂格式（pattern）：例如對聯的下聯 = 上聯的「形狀」：漢字的位置一樣、標點一樣（match_pattern(上聯)）
+- 每個位置可用的字（allow={位置: 字的集合}）：例如對聯的平仄，第 2 個字只能是仄聲字（data/pingze.py）
 另外有重複懲罰（rep_penalty > 1：內文已經出現過的字，分數往下壓）與「同一個字不能連續三次」。
 
 模型本來就學過格式，限制只是把偶爾的出錯（六個字一句、「隆隆隆」）擋掉；寫得好不好還是模型決定。
@@ -66,7 +67,7 @@ def slot(text, pattern, title, header=0):
 
 
 def generate(model, idx, max_new_tokens, stoi, itos, form, title=True, temperature=0.8, top_k=50,
-             rep_penalty=1.0, start="", header=0, pattern=None, avoid=""):
+             rep_penalty=1.0, start="", header=0, pattern=None, avoid="", allow=None):
     """idx: (B, T) 的開頭（輸入 + prompt）。回傳每一筆生成的文字（[說明行\\n]詩題\\n內文，或只有內文）。"""
     import torch
 
@@ -83,6 +84,14 @@ def generate(model, idx, max_new_tokens, stoi, itos, form, title=True, temperatu
     texts = [start] * idx.size(0)
     budget = max(max_new_tokens, len(pattern) + (MAX_TITLE + 1 if title else 0) + header * (MAX_HEADER + 1))
     unk = stoi.get("<unk>")
+    allowed = {}   # 內文第 k 個位置 → 可用字的 mask
+    for k, chars in (allow or {}).items():
+        m = torch.zeros(V, dtype=torch.bool)
+        for ch in chars:
+            j = stoi.get(ch)
+            if j is not None:
+                m[j] = True
+        allowed[k] = m.to(device)
     with torch.no_grad():
         for _ in range(budget):
             kinds = [slot(t, pattern, title, header) for t in texts]
@@ -119,6 +128,10 @@ def generate(model, idx, max_new_tokens, stoi, itos, form, title=True, temperatu
                         if ch in stoi and han[stoi[ch]]:
                             mask[b, stoi[ch]] = False
                     body = rest.split("\n", 1)[1] if title and "\n" in rest else rest
+                    if len(body) in allowed:
+                        m = mask[b] & allowed[len(body)]
+                        if m.any():                       # 全被擋掉（例如可用的字都在 avoid 裡）就不限制這一格
+                            mask[b] = m
                     if len(body) >= 2 and body[-1] == body[-2] and body[-1] in stoi:
                         mask[b, stoi[body[-1]]] = False   # 不能連續三個同樣的字
                     if rep_penalty != 1.0:

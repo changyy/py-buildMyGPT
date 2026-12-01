@@ -86,7 +86,7 @@ def load_task_model(run_dir, data_dir=None, device=None):
 
 
 def complete_cli(run_dir, text, data_dir=None, temperature=0.0, num=1, max_tokens=48, form=None, rep_penalty=1.0,
-                 seed=None, header_lines=0, prefix="", match_input=False):
+                 seed=None, header_lines=0, prefix="", match_input=False, pingze=False):
     import torch
 
     from .tasks import complete
@@ -102,11 +102,20 @@ def complete_cli(run_dir, text, data_dir=None, temperature=0.0, num=1, max_token
         ids = encode(text.strip())[: max(model.config.block_size - len(encode(meta["pairs"]["prompt"])) - len(pattern) - 2, 1)]
         ids += encode(meta["pairs"]["prompt"])
         x = torch.tensor([ids] * num, dtype=torch.long, device=device)
+        allow = None
+        if pingze:   # 對聯平仄：每句第 2、4、6 個字和句尾跟上聯相反，最後一個字是平聲
+            from ..data import pingze as pz
+            up = text.strip()
+            tbl = pz.table()
+            if tbl.get(up.rstrip("，。？！；、")[-1:]) == pz.PING:
+                print(f"note: 上聯「{up}」以平聲收尾；對聯通常上聯收仄、下聯收平（是不是拿下聯當上聯了？）")
+            vocab = [c for c in meta["stoi"] if isinstance(c, str) and len(c) == 1]
+            allow = {k: [c for c in vocab if pz.fits(c, want, tbl)] for k, want in pz.rule(up, tbl).items()}
         outs = constrained.generate(model, x, len(pattern), meta["stoi"], meta["itos"], None, title=False,
                                     temperature=temperature, top_k=50 if temperature else None, rep_penalty=rep_penalty,
-                                    pattern=pattern, avoid="".join(sorted(set(text))))
+                                    pattern=pattern, avoid="".join(sorted(set(text))), allow=allow)
         for o in outs:
-            print(o)
+            print(f"{o}    {pz.tones(o, tbl)}" if pingze else o)
         return outs
     if form:  # 輸出是「[說明行\n]詩題\n內文」：生成時就限制格式，一次產生 num 首
         from . import constrained

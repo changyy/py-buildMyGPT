@@ -179,7 +179,22 @@ def cmd_complete(a):
         sys.exit("usage: buildmygpt complete <run_dir> --text TEXT | --file PATH")
     complete_cli(a.run_dir, text, data_dir=a.data_dir, temperature=a.temperature, num=a.num, max_tokens=a.max_tokens,
                  form=a.form, rep_penalty=a.rep_penalty, seed=a.seed, header_lines=a.header_lines, prefix=a.prefix,
-                 match_input=a.match_input)
+                 match_input=a.match_input or a.pingze, pingze=a.pingze)
+
+
+def cmd_pingze(a):
+    from .data import pingze
+    tbl = pingze.table()
+    up = a.text[0]
+    print(f"{up}    {pingze.tones(up, tbl)}")
+    if len(a.text) > 1:
+        down = a.text[1]
+        ok, total = pingze.score(up, down, tbl)
+        print(f"{down}    {pingze.tones(down, tbl)}")
+        need = pingze.rule(up, tbl)
+        marks = "".join(("✓" if pingze.fits(down[k], need[k], tbl) else "✗") if k in need and k < len(down) else " "
+                        for k in range(len(down)))
+        print(f"{marks}    平仄 {ok}/{total}（✓✗ = 有要求的位置：每句第 2、4、6 字與句尾跟上聯相反，最後一字收平）")
 
 
 def cmd_evaluate(a):
@@ -370,10 +385,17 @@ def build_parser():
                    help="with --form: the model writes N free lines before the title (e.g. a plan line 意象：月、故鄉)")
     s.add_argument("--match-input", action="store_true",
                    help="couplets: the output has the same length and punctuation as the input and reuses none of its characters")
+    s.add_argument("--pingze", action="store_true",
+                   help="couplets (implies --match-input): 平仄 from 平水韻 — the 2nd/4th/6th character of each clause and its "
+                        "last one take the opposite tone of the input, and the output ends on a level (平) tone")
     s.add_argument("--prefix", default="",
                    help="write the start of the output for the model, which continues from it (e.g. $'意象：狂風、風雨\\n')")
     s.add_argument("--data-dir")
     s.set_defaults(fn=cmd_complete)
+
+    s = sp.add_parser("pingze", help="平仄 of each character (平水韻); with two lines, check a couplet: pingze 上聯 [下聯]")
+    s.add_argument("text", nargs="+")
+    s.set_defaults(fn=cmd_pingze)
 
     s = sp.add_parser("evaluate", help="task model on val pairs vs TF-IDF keyword and most-common-title baselines")
     s.add_argument("run_dir")

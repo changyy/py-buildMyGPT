@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.20261201.1204202
+
+- `complete --pingze` (implies `--match-input`): couplets also follow 平仄. The tones come from 平水韻 (1229, public
+  domain), downloaded from Wikisource at a pinned revision and checked by sha256: 8,550 characters (平 3,120 / 仄 4,558 /
+  both 872), covering 97.9% of the characters in the 全唐詩 couplets; old 入聲 characters (國、白、石) count as 仄.
+  Rule: the 2nd / 4th / 6th character of each clause and its last character take the opposite tone of the 上聯, and the
+  下聯 ends on 平. `constrained.generate(allow={position: characters})` restricts any position to a set of characters.
+- `buildmygpt pingze 上聯 [下聯]` prints each character's tone and, for a couplet, which positions follow the rule.
+- Measured on the 2,248 val couplets: real 下聯 meet 92.8% of the rule's positions, a random 下聯 67.6%, BM25 retrieval
+  74.3%; `tang_couplet_mac` 95.8% with `--match-input`, 100% with `--pingze` (character F1 0.0922 → 0.0923).
+
 ## 1.20261201.1091144
 
 - `prepare poetry --collection tang+song` (also for `prepare couplets`): one corpus from 全唐詩 and 宋詩 —

@@ -222,12 +222,20 @@ buildmygpt prepare poetry && buildmygpt train tang_char_mac        # pretrain on
 buildmygpt prepare couplets                                        # → data/tang_couplet (val = poems never pretrained on)
 buildmygpt train tang_couplet_mac                                  # fine-tune, ~1 minute on a MacBook
 buildmygpt complete runs/tang_couplet_mac --text 海闊憑魚躍 --match-input --temperature 0.8 -n 5
+buildmygpt complete runs/tang_couplet_mac --text 海闊憑魚躍 --pingze --temperature 0.8 -n 5   # also follow 平仄
+buildmygpt pingze 海闊憑魚躍 天高任鳥飛                                # 仄仄平平仄 / 平平兩仄平, 3/3 positions OK
 ```
 
 `--match-input` keeps the length and punctuation of the 上聯 and bans its characters. On the 2,248 val couplets the
 model beats a search baseline that returns the 下聯 of the most similar training 上聯 (character F1 against the real
 下聯 0.092 vs 0.065; random 0.011), and its lines are new: none copies a training 下聯. From the 30M model:
 海闊憑魚躍 → 天高問鴈行 / 河長任鳥行; 明月照高樓 → 涼風吹廣陌.
+
+`--pingze` adds the tonal rule of couplets from 平水韻 (the 1229 rhyme book, public domain; downloaded from Wikisource
+at a pinned revision and checked by sha256): the 2nd, 4th and 6th character of each clause and its last character take
+the opposite tone of the 上聯, and the 下聯 ends on a level (平) tone. Old 入聲 characters such as 國, 白, 石 count as
+仄, which modern Mandarin tones get wrong. Real 唐詩 couplets meet 92.8% of these positions, a random 下聯 67.6%;
+the fine-tuned models already reach 95–96% on their own, and `--pingze` makes it 100% with the same character F1.
 
 ## Workspace layout (`buildmygpt init`)
 
@@ -263,7 +271,8 @@ mineGPT/
 | `sample <run> [--seed N]` | generate text from a checkpoint; the same seed gives the same text (default 42) |
 | `compose <run> --title T [--imagery a,b] [--form 五言絕句] [-n 20]` | poems from a title, ranked by form / imagery / originality / fluency |
 | `compose <run> --text "白話文" [--form 五言絕句] [-n 40] [--strict]` | modern Chinese → poems: expand words to classical ones, pick imagery, find titles by BM25, compose under each, rank together |
-| `complete <run> --text T` | task model: input → output (e.g. poem → title); `--temperature 0.8 -n 5 --seed N` to sample; `--form 五言絕句 [--rep-penalty 1.3] [--header-lines 1]` forces a poem's form while generating (header lines = a free plan line before the title); `--prefix T` writes the start of the output for the model; `--match-input` (couplets) keeps the input's length and punctuation and reuses none of its characters |
+| `complete <run> --text T` | task model: input → output (e.g. poem → title); `--temperature 0.8 -n 5 --seed N` to sample; `--form 五言絕句 [--rep-penalty 1.3] [--header-lines 1]` forces a poem's form while generating (header lines = a free plan line before the title); `--prefix T` writes the start of the output for the model; `--match-input` (couplets) keeps the input's length and punctuation and reuses none of its characters; `--pingze` also follows the couplet's 平仄 |
+| `pingze 上聯 [下聯]` | 平仄 of each character from 平水韻 (平 / 仄 / 兩 for either); with two lines, which positions follow the couplet rule |
 | `evaluate <run> [-n 300]` | task model on val pairs vs TF-IDF keywords and the most common title |
 | `export <run> [--pack\|--zip]` | fp16 weights + vocabulary + log in one folder; `--pack` `.tar.xz` / `--zip` with a sha256 manifest |
 | `import <archive>` | unpack an exported model into `models/<name>/` and verify every sha256 |
@@ -301,6 +310,7 @@ Next, roughly in this order (plans, not promises):
 Model and training loop follow Andrej Karpathy's [nanoGPT](https://github.com/karpathy/nanoGPT) and
 [micrograd](https://github.com/karpathy/micrograd) (MIT), rewritten with explanatory comments.
 全唐詩 and 宋詩 come from [chinese-poetry](https://github.com/chinese-poetry/chinese-poetry) (MIT), downloaded at run time.
+平仄 come from 平水韻 (public domain) as transcribed on [Wikisource](https://zh.wikisource.org/wiki/平水韻), downloaded at run time.
 
 ## License
 

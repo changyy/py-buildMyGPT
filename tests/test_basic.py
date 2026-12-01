@@ -727,3 +727,25 @@ def test_couplets_prepare_and_match_input_decoding(tmp_path, monkeypatch):
     for o in constrained.generate(model, x, 5, stoi, itos, None, title=False, temperature=1.0, top_k=None,
                                   pattern=constrained.match_pattern(up), avoid=up):
         assert len(o) == 5 and re.fullmatch(r"[^\W\d_a-z]+", o) and not set(o) & set(up), o
+
+    # --pingze: a tiny 平水韻 page → tone table → per-position allow lists, still from an untrained model
+    from buildmygpt.data import pingze
+    page = ("{{Header|title=平水韻}}\n==上平聲部==\n上平聲一{{++|東}}\n\n東風山河城春花時心天秋空明清泉流舟歸芳王孫留看\n"
+            "\n【詞】雲\n==下平聲部==\n下平聲一{{++|先}}\n\n深年金簪連家書\n==上聲部==\n上聲一{{++|董}}\n\n雨火"
+            "\n==去聲部==\n去聲一{{++|送}}\n\n感濺淚恨別破在草木萬抵更短欲勝看\n==入聲部==\n入聲一{{++|屋}}\n\n國鳥驚月白竹石看\n"
+            "[[Category:韻書]]")
+    tbl = pingze.parse(page)
+    assert tbl["東"] == tbl["雲"] == tbl["深"] == "平" and tbl["國"] == tbl["淚"] == "仄" and tbl["看"] == "兩"
+    assert "韻" not in tbl and "董" not in tbl              # header and category lines are skipped
+    assert pingze.tones("國破山河在，", tbl) == "仄仄平平仄，"
+    # 2nd and 4th character and the clause end take the opposite tone; the last character is always 平
+    assert pingze.rule("國破山河在", tbl) == {1: "平", 3: "仄", 4: "平"}
+    assert pingze.rule("春風，國破山河", tbl) == {1: "仄", 4: "平", 6: "平"}
+    assert pingze.score("國破山河在", "城春草木深", tbl) == (3, 3)
+    assert pingze.score("國破山河在", "城春草木淚", tbl) == (2, 3)
+    up = "國破山河在"
+    allow = {k: [c for c in stoi if pingze.fits(c, want, tbl)] for k, want in pingze.rule(up, tbl).items()}
+    for o in constrained.generate(model, x[:, :0].new_tensor([[stoi[c] for c in up + "\n下聯："]] * 8), 5, stoi, itos,
+                                  None, title=False, temperature=1.0, top_k=None,
+                                  pattern=constrained.match_pattern(up), avoid=up, allow=allow):
+        assert len(o) == 5 and not set(o) & set(up) and pingze.score(up, o, tbl) == (3, 3), (o, pingze.tones(o, tbl))
