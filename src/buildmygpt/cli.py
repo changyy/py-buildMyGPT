@@ -315,7 +315,7 @@ def build_parser():
     s = sp.add_parser("prepare", help="prepare data: text (your files) | shakespeare | poetry (全唐詩/宋詩 + title pairs) | pairs (your JSONL) | couplets (律詩對仗 → 上聯→下聯 pairs)")
     s.add_argument("source", choices=["text", "shakespeare", "poetry", "pairs", "couplets"])
     s.add_argument("--out")
-    s.add_argument("--collection", default="tang", choices=["tang", "song"], help="poetry: 全唐詩 or 宋詩")
+    s.add_argument("--collection", default="tang", choices=["tang", "song", "tang+song"], help="poetry / couplets: 全唐詩, 宋詩, or both (tang+song → data/tang_song)")
     s.add_argument("--author", help="poetry: keep one author only, e.g. 蘇軾")
     s.add_argument("--min-freq", type=int, default=1, help="text/poetry: rarer characters become <unk>")
     s.add_argument("--expect", help="text/poetry: stats.json from an earlier build; fail if the rebuilt data differs")

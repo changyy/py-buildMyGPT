@@ -31,7 +31,8 @@ from .._version import __version__
 FILE_BEGIN = "=====BUILDMYGPT-FILE {path}====="
 FILE_END = "=====BUILDMYGPT-END====="
 RE_FILE = re.compile(r"^=====BUILDMYGPT-FILE (.+?)=====\n(.*?)^=====BUILDMYGPT-END=====$", re.S | re.M)
-PUBLIC_PREPARE = {"shakespeare_char": "shakespeare", "tang": "poetry"}
+PUBLIC_PREPARE = {"shakespeare_char": "shakespeare", "tang": "poetry", "song": "poetry --collection song",
+                  "tang_song": "poetry --collection tang+song"}
 MAX_EMBED_MB = 40
 
 
@@ -266,6 +267,12 @@ def provision_with_retry(session, gpus, retry_for=0, retry_every=300, sleep=None
         sleep(wait)
 
 
+def session_name(stamp, run_name):
+    """Colab session 名稱：時間 + run 名稱 + 隨機尾碼。同一秒啟動兩個 run 也不會撞名（撞名會共用、互相關掉同一台 VM）。"""
+    slug = re.sub(r"[^a-z0-9]+", "-", run_name.lower()).strip("-")[:24] or "run"
+    return f"bmg-{stamp}-{slug}-{os.urandom(2).hex()}"
+
+
 def run(config, overrides, gpu="L4", run_name=None, wheel=None, prepare="auto", upload_data=False, dry_run=False,
         retry_for=0, retry_every=300, download=True):
     if not dry_run:
@@ -289,7 +296,7 @@ def run(config, overrides, gpu="L4", run_name=None, wheel=None, prepare="auto", 
               f"python {job_path}  (it installs into the current environment)")
         return None
 
-    session = f"bmg-{stamp}"
+    session = session_name(stamp, run_name)
     gpus = [g.strip() for g in gpu.split(",") if g.strip()]
     record = {"run": run_name, "gpu_requested": gpus, "session": session, "config": config, "overrides": overrides}
     record["usage_before"] = _colab(["usage"], capture=True, check=False).strip()

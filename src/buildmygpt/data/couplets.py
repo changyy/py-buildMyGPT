@@ -15,7 +15,7 @@ import pickle
 import re
 
 from .pairs import hash_split, write_pairs
-from .poetry import COLLECTIONS, COMMIT, COUPLET_PROMPT, _check, _sha256, load_poems
+from .poetry import COMMIT, COUPLET_PROMPT, _check, _sha256, load_poems, source_files
 
 PROMPT = COUPLET_PROMPT
 END = "\n"
@@ -47,8 +47,8 @@ def prepare(out=None, collection="tang", meta=None, val_percent=5.0, cache_dir="
             expect=None):
     import numpy as np
 
-    out = out or os.path.join("data", f"{collection}_couplet")
-    meta = meta or os.path.join("data", collection, "meta.pkl")
+    out = out or os.path.join("data", f"{collection.replace('+', '_')}_couplet")
+    meta = meta or os.path.join("data", collection.replace("+", "_"), "meta.pkl")
     if not os.path.exists(meta):
         raise SystemExit(f"{meta} not found — run `buildmygpt prepare poetry --collection {collection}` first "
                          "(the couplet model reuses its vocabulary)")
@@ -77,8 +77,7 @@ def prepare(out=None, collection="tang", meta=None, val_percent=5.0, cache_dir="
     with open(os.path.join(out, "meta.pkl"), "wb") as f:
         pickle.dump(dict(vocab, pairs={"prompt": PROMPT, "end": END}), f)
 
-    folder, prefix, n = COLLECTIONS[collection]
-    sources = [os.path.join(cache_dir, COMMIT[:7], f"{prefix}.{i * 1000}.json") for i in range(n)]
+    sources = source_files(collection, cache_dir)
     fp = {"source": _sha256(b"".join(open(f, "rb").read() for f in sources if os.path.exists(f))),
           "vocab": _sha256("\n".join(vocab["itos"][i] for i in range(vocab["vocab_size"])).encode("utf-8"))}
     for split in ("train", "val"):

@@ -242,8 +242,8 @@ mineGPT/
 | `attention show <run> --text T` | top attended positions per token (`--layer`, `--head`, `--topk`) |
 | `prepare text --input F\|DIR --out D` | your .txt / .md files → `train.bin` / `val.bin` / `meta.pkl`, split by document; char-level (`--min-freq`, `--extra-chars`) or `--tokenizer gpt2` BPE; `--raw`, `--expect` |
 | `prepare shakespeare` | download tiny shakespeare → `train.bin` / `val.bin` / `meta.pkl` |
-| `prepare poetry [--collection tang\|song] [--author 蘇軾]` | chinese-poetry (pinned commit) → LM corpus + content → title pairs; `--no-cache`, `--expect` |
-| `prepare couplets [--collection tang\|song]` | 對聯 pairs from regulated verse (律詩 couplets 2 and 3 are parallel by rule): 上聯 → 下聯, split like `prepare poetry`; needs `prepare poetry` first |
+| `prepare poetry [--collection tang\|song\|tang+song] [--author 蘇軾]` | chinese-poetry (pinned commit) → LM corpus + content → title pairs; `tang+song` merges both (304,685 poems → `data/tang_song`), each poem keeping its own train/val split; `--no-cache`, `--expect` |
+| `prepare couplets [--collection tang\|song\|tang+song]` | 對聯 pairs from regulated verse (律詩 couplets 2 and 3 are parallel by rule): 上聯 → 下聯, split like `prepare poetry`; needs `prepare poetry` first |
 | `prepare pairs --jsonl F --meta M --out D` | your `{"input","output"}` JSONL → pairs reusing an existing vocabulary; `--prompt`, `--end` (`$'\n\n'` for multi-line outputs) |
 | `tokenizers <corpus.txt>` | char unigram/bigram vs GPT-2 / cl100k / o200k BPE |
 | `train <config> [k=v ...]` | train; `--help-keys` lists keys and builtin configs; ablations `use_pos_emb=False`, `causal=False`; fine-tune `task=pairs init_from=finetune init_ckpt=...`; `early_stop_patience` |

@@ -174,6 +174,39 @@ def test_poetry_prepare_offline(tmp_path, monkeypatch):
     assert meta["pairs"]["prompt"] == "\n題：" and all(c in meta["stoi"] for c in "\n題：")
 
 
+def test_poetry_tang_plus_song_keeps_each_poems_split(tmp_path, monkeypatch):
+    from buildmygpt.data import poetry
+    cache = tmp_path / "cache" / poetry.COMMIT[:7]
+    cache.mkdir(parents=True)
+    tang = [{"author": "李白", "title": f"唐{i}", "paragraphs": [f"床前明月光{i}，", "疑是地上霜。"], "id": f"t{i}"} for i in range(40)]
+    song = [{"author": "蘇軾", "title": f"宋{i}", "paragraphs": [f"大江東去浪{i}，", "淘盡千古風。"], "id": f"s{i}"} for i in range(40)]
+    (cache / "poet.tang.0.json").write_text(json.dumps(tang, ensure_ascii=False), encoding="utf-8")
+    (cache / "poet.song.0.json").write_text(json.dumps(song, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setitem(poetry.COLLECTIONS, "tang", ("全唐诗", "poet.tang", 1))
+    monkeypatch.setitem(poetry.COLLECTIONS, "song", ("全唐诗", "poet.song", 1))
+    monkeypatch.setattr(poetry, "REFERENCE", {})
+    monkeypatch.chdir(tmp_path)
+    one = poetry.prepare(collection="tang", cache_dir=str(tmp_path / "cache"))
+    both = poetry.prepare(collection="tang+song", cache_dir=str(tmp_path / "cache"))
+    assert (tmp_path / "data" / "tang_song" / "meta.pkl").exists()
+    assert both["poems"] == 80 and both["poems_val"] >= one["poems_val"]
+    # a 唐詩 poem in val stays in val after merging: the combined val text contains every 唐詩 val poem
+    meta = pickle.load(open(tmp_path / "data" / "tang_song" / "meta.pkl", "rb"))
+    itos = meta["itos"]
+    val = "".join(itos[int(i)] for i in np.fromfile(tmp_path / "data" / "tang_song" / "val.bin", dtype=np.uint16))
+    val_tang = [p for p in tang if poetry.hash_split(p["id"], 5.0) == "val"]
+    assert all(f"{p['title']}\n" in val for p in val_tang)
+    import pytest
+    with pytest.raises(SystemExit):
+        poetry.parts("tang+tang")
+
+
+def test_colab_session_names_differ_for_runs_started_together():
+    from buildmygpt.colab.remote import session_name
+    a, b = session_name("20261201-080655", "tang_song_30m"), session_name("20261201-080655", "tang_song_100m")
+    assert a != b and a.startswith("bmg-20261201-080655-tang-song-30m-")
+
+
 def test_poetry_fingerprint_expect_and_no_cache(tmp_path, monkeypatch):
     from buildmygpt.data import poetry
     cache = tmp_path / "cache"

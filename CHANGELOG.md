@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.20261201.1091144
+
+- `prepare poetry --collection tang+song` (also for `prepare couplets`): one corpus from 全唐詩 and 宋詩 —
+  304,685 poems, 21.8M training characters, vocabulary 12,901 → `data/tang_song`. Every poem keeps the train/val
+  split it has in its own collection, so the 全唐詩 val poems stay unseen and models trained on either corpus can be
+  compared on them. The full 全唐詩 fingerprint is unchanged. `colab run` builds `data/tang_song` (and `data/song`)
+  on the VM.
+- Measured (Colab, same 30M model as `tang_char_a100`): 全唐詩 val loss 3.81 → 3.45 nats per character
+  (perplexity 45 → 32) when trained on 唐+宋 instead of 唐 alone. A 95M model on the same data overfit sooner and
+  scored 3.50.
+- `colab run`: the Colab session name now includes the run name and a random suffix. Two runs started in the same
+  second used to get the same session name, so they could share one VM and the first `colab stop` ended both.
+
 ## 1.20261130.1210601
 
 - 對聯GPT: `prepare couplets` builds 上聯 → 下聯 pairs from regulated verse — couplets 2 and 3 of a 律詩 must be

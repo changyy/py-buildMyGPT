@@ -2,6 +2,7 @@
 
   buildmygpt prepare poetry                                   # 全唐詩 → data/tang
   buildmygpt prepare poetry --collection song --author 蘇軾   # 蘇軾的宋詩 → data/song_蘇軾
+  buildmygpt prepare poetry --collection tang+song            # 唐詩 + 宋詩 → data/tang_song（約 30 萬首）
 
 固定在某個 commit 下載，每個人拿到的是同一份資料，實驗數字才能重現。資料本身不進 git，需要時重新算出來：
 stats.json 的 fingerprint 記錄來源與每個產出檔的 sha256；預設的全唐詩會自動跟 REFERENCE 比對，
@@ -44,7 +45,29 @@ REFERENCE = {
 }
 
 
+def parts(collection):
+    """"tang+song" → ["tang", "song"]：多個集合合併成一份語料。"""
+    names = collection.split("+")
+    bad = [c for c in names if c not in COLLECTIONS]
+    if bad or len(set(names)) != len(names):
+        raise SystemExit(f"unknown or repeated collection in {collection!r}; choose from {sorted(COLLECTIONS)} joined by '+'")
+    return names
+
+
+def source_files(collection, cache_dir="data/_cache/chinese-poetry"):
+    """這個集合（可用 + 合併）在 cache 裡的來源 JSON 路徑，算指紋用。"""
+    return [os.path.join(cache_dir, COMMIT[:7], f"{COLLECTIONS[c][1]}.{i * 1000}.json")
+            for c in parts(collection) for i in range(COLLECTIONS[c][2])]
+
+
 def _download(collection, cache_dir):
+    files = []
+    for c in parts(collection):
+        files += _download_one(c, cache_dir)
+    return files
+
+
+def _download_one(collection, cache_dir):
     import requests
 
     folder, prefix, n = COLLECTIONS[collection]
@@ -109,7 +132,7 @@ def prepare(out=None, collection="tang", author=None, val_percent=5.0, min_freq=
             expect=None, keep_cache=True):
     import numpy as np
 
-    out = out or os.path.join("data", collection + (f"_{author}" if author else ""))
+    out = out or os.path.join("data", collection.replace("+", "_") + (f"_{author}" if author else ""))
     expected = None
     if expect:  # 先讀：expect 常常就是 out 裡即將被覆寫的 stats.json
         expected = json.load(open(expect, encoding="utf-8")).get("fingerprint")
@@ -149,8 +172,7 @@ def prepare(out=None, collection="tang", author=None, val_percent=5.0, min_freq=
         "title_chars_mean": round(sum(titles) / len(titles), 2),
         "pairs_prompt": PROMPT, "pairs_end": END,
     }
-    folder, prefix, n = COLLECTIONS[collection]
-    sources = [os.path.join(cache_dir, COMMIT[:7], f"{prefix}.{i * 1000}.json") for i in range(n)]
+    sources = source_files(collection, cache_dir)
     stats["fingerprint"] = fingerprint(out, sources, chars)
     with open(os.path.join(out, "stats.json"), "w", encoding="utf-8") as f:
         json.dump(stats, f, ensure_ascii=False, indent=2)
