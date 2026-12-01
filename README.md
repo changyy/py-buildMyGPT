@@ -22,11 +22,24 @@ scripts/title_demo.sh
 buildmygpt compose runs/tang_char_mac --title 夜雨思歸 --form 五言絕句
 ```
 
+## What you can build
+
+| You have | You get | Commands |
+|---|---|---|
+| a folder of text (.txt / .md) | a small GPT that writes in that style | `prepare text` → `train` → `sample` |
+| input → output examples (JSONL) | a task model, e.g. article → title, measured against search baselines | `prepare pairs` → `train task=pairs` → `complete` / `evaluate` |
+| nothing yet | from public 全唐詩 / 宋詩: poem → title, title → poem in a fixed form, modern Chinese → poem, 上聯 → 下聯 | `prepare poetry` / `couplets` → `compose` / `complete` |
+| a question about how GPT works | every part built by hand and checked: autograd, attention, tokenizers, ablations | `micrograd` / `attention` / `tokenizers` |
+
+Models are small (3M–95M parameters), trained from scratch on your own data for one task, on one machine: a
+MacBook for minutes-long runs, a Colab GPU for longer ones. This is not a chat assistant, and it does not
+fine-tune large pretrained models. See [Status and roadmap](#status-and-roadmap) for what is done and what is next.
+
 ## Features
 
 - 📝 **Any text in** — `prepare text` turns a folder of .txt / .md (or one file) into a training corpus, split by document and fingerprinted; character level (Chinese, Japanese, small corpora) or GPT-2 BPE tokens like nanoGPT (`--tokenizer gpt2`, for English and large corpora)
 - 🧪 **Learn by building** — micrograd, an annotated GPT, hand-written attention checked against PyTorch, ablation switches, tokenizer experiments
-- 📚 **Public, reproducible data** — 全唐詩 (Complete Tang Poems) at a pinned commit, with a sha256 fingerprint so everyone trains on byte-identical data
+- 📚 **Public, reproducible data** — 全唐詩 and 宋詩 (Tang and Song poems, alone or together) at a pinned commit, with a sha256 fingerprint so everyone trains on byte-identical data
 - 🎯 **Task models** — pretrain, then fine-tune on any input → output pairs from a JSONL file (poem → title, modern Chinese → poem, 上聯 → 下聯; multi-line outputs too), evaluated against simple baselines
 - ✍️ **Compose** — generate candidate poems from a title or from a piece of modern Chinese and rank them like search results (form, imagery, originality, fluency)
 - 🎛️ **Controlled generation** — force a poem's form while generating, discourage repeats, write the start of the output yourself (`--prefix`), reproducible sampling (`--seed`)
@@ -260,11 +273,34 @@ mineGPT/
 | `colab notebook [-o path]` | (re)generate the browser notebook (not yet run on a real Colab; `colab run` is the tested path) |
 | `drive push <dataset>` / `drive pull <run>` | Google Drive sync via rclone (not yet run against a real Drive) |
 
+## Status and roadmap
+
+buildMyGPT grew in four steps, all usable today:
+
+1. **Learn nanoGPT by rebuilding it** — micrograd, hand-written attention checked against PyTorch, ablations
+   (no causal mask, no position embedding), char vs BPE tokenizers.
+2. **Cloud GPU from the terminal** — `colab run` gets an L4 or A100 through Google's Colab CLI, builds the data on
+   the VM, trains with early stopping, downloads the model and stops the VM. The same 唐詩GPT took 96.9 min on a
+   MacBook M1 Pro, 12.1 min on an L4 and 3.2 min on an A100.
+3. **唐詩GPT as the worked example** — reproducible public data (fingerprinted), pretraining, then task models:
+   poem → title, title → poem with a forced form, modern Chinese → poem, 對聯GPT. Pretraining on 全唐詩 + 宋詩
+   instead of 全唐詩 alone lowered the 全唐詩 val loss from 3.81 to 3.45 nats per character with the same 30M model;
+   a 95M model on the same data overfit sooner (3.50).
+4. **Your own data** — `prepare text` (character level or GPT-2 BPE) and `prepare pairs` (any input → output JSONL),
+   with the same training, constrained generation and evaluation.
+
+Next, roughly in this order (plans, not promises):
+
+- task models fine-tuned from the 唐 + 宋 base: does better pretraining give better titles and couplets?
+- a browser demo: export a trained model as one web page that runs it locally, so others can try it without installing anything
+- a non-poetry walkthrough on public data, end to end with `prepare text` / `prepare pairs`
+- the remaining nanoGPT features: start from GPT-2 weights (`init_from=gpt2`), streaming `prepare text` for large corpora, multi-GPU
+
 ## Credits
 
 Model and training loop follow Andrej Karpathy's [nanoGPT](https://github.com/karpathy/nanoGPT) and
 [micrograd](https://github.com/karpathy/micrograd) (MIT), rewritten with explanatory comments.
-全唐詩 comes from [chinese-poetry](https://github.com/chinese-poetry/chinese-poetry) (MIT), downloaded at run time.
+全唐詩 and 宋詩 come from [chinese-poetry](https://github.com/chinese-poetry/chinese-poetry) (MIT), downloaded at run time.
 
 ## License
 
